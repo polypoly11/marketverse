@@ -166,6 +166,7 @@ function updateTailEffects(now) {
 }
 
   const hud=document.createElement('div');
+  hud.id='jmc-boss-hp-hud';
 
   hud.style.cssText=`
     position:absolute;
