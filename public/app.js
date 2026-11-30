@@ -5190,8 +5190,7 @@ function castMagic(){
 }
 
 function createAnimalMagicTexture(animalId){
-  // 기본 동물 10종의 A키 마법탄 얼굴 표시만 변경.
-  // 이치고/마인부우 전용 공격과 전투 판정은 기존 로직 유지.
+  // 기본 동물 10종의 A키 탄환: 얼굴만 투명 배경에 표시.
   const animalFaces = {
     seal:'🦭', dog:'🐶', rabbit:'🐰', bear:'🐻',
     penguin:'🐧', hamster:'🐹', lion:'🦁', tiger:'🐯',
@@ -5204,24 +5203,16 @@ function createAnimalMagicTexture(animalId){
   const ctx = canvas.getContext('2d');
 
   ctx.clearRect(0, 0, 256, 256);
-  ctx.fillStyle = 'rgba(18, 35, 54, 0.92)';
-  ctx.beginPath();
-  ctx.arc(128, 128, 117, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = '#ffd27a';
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.arc(128, 128, 106, 0, Math.PI * 2);
-  ctx.stroke();
-
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = face === '₿'
-    ? 'bold 150px Arial'
-    : '176px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    ? 'bold 200px Arial'
+    : '210px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  // 외곽선·원형 배경 없이 얼굴만 선명하게 보이도록 약한 그림자만 적용.
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 8;
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(face, 128, 134);
+  ctx.fillText(face, 128, 132);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -5328,60 +5319,34 @@ function spawnRemoteMagic(m){
     return;
   }
 
+  // 기본 동물 10종: 금속 탄체·회전 링 없이 얼굴만 비행.
+  // 기존 이동·PVP 판정·사거리·속도·효과음은 유지한다.
   const projectile = new THREE.Group();
-
-  const core = new THREE.Mesh(
-    new THREE.CylinderGeometry(.24,.24,.08,32),
-    new THREE.MeshStandardMaterial({
-      color:0xf2a900,
-      emissive:0xa85c00,
-      emissiveIntensity:.45,
-      metalness:.75,
-      roughness:.28
-    })
-  );
-
-  core.rotation.z = Math.PI / 2;
-
-  const frontLogo = new THREE.Mesh(
-    new THREE.PlaneGeometry(.46,.46),
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.0, 1.0),
     new THREE.MeshBasicMaterial({
-      map:createAnimalMagicTexture(m.animal),
-      transparent:true,
-      depthWrite:false
+      map: createAnimalMagicTexture(m.animal),
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      alphaTest: 0.02
     })
   );
-  frontLogo.position.z = .045;
+  // 모든 카메라 각도에서 얼굴 정면을 볼 수 있게 한다.
+  face.onBeforeRender = (_renderer, _scene, activeCamera) => {
+    face.quaternion.copy(activeCamera.quaternion);
+  };
+  projectile.add(face);
 
-  const backLogo = new THREE.Mesh(
-    new THREE.PlaneGeometry(.46,.46),
-    new THREE.MeshBasicMaterial({
-      map:createAnimalMagicTexture(m.animal),
-      transparent:true,
-      depthWrite:false
-    })
-  );
-
-  backLogo.position.z = -.045;
-  backLogo.rotation.y = Math.PI;
-
+  // 기존 updateMagic()의 공통 aura 갱신 루틴을 유지하기 위한
+  // 비표시용 객체. 얼굴을 둘러싸는 형상은 생성하지 않는다.
   const aura = new THREE.Mesh(
-    new THREE.TorusGeometry(.34,.05,10,24),
-    new THREE.MeshBasicMaterial({
-      color:0xffb347,
-      transparent:true,
-      opacity:.42,
-      blending:THREE.AdditiveBlending,
-      depthWrite:false
-    })
+    new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({transparent:true,opacity:0,visible:false})
   );
-
-  aura.rotation.y = Math.PI / 2;
-  // 기본 동물 얼굴탄을 가리던 회전 테두리만 숨김.
-  // 이치고/마인부우 공격 및 서버 판정은 변경하지 않음.
   aura.visible = false;
+  projectile.add(aura);
 
-  projectile.add(core,aura,frontLogo,backLogo);
   projectile.position.set(x,y+1.15,z);
   projectile.position.addScaledVector(direction,.85);
   scene.add(projectile);
@@ -5392,7 +5357,7 @@ function spawnRemoteMagic(m){
     object:projectile,
     direction,
     born:performance.now(),
-    core,
+    core:null,
     aura,
     freezeUntil:0,
     predictedContact:false
