@@ -238,6 +238,8 @@ function attachIchigoGLB(avatar){
     body.add(model);
     fallback.forEach(child=>child.visible=false);
     avatar.userData.ichigoModel=model;
+    // 원본 GLB 정면 방향을 저장해 참격 중 몸 전체 회전 후에도 복원한다.
+    avatar.userData.ichigoModelRestQuaternion=model.quaternion.clone();
     avatar.userData.ichigoFallback=fallback;
     // 리깅된 이치고의 오른팔/상체 뼈를 저장해 직접 참백도 휘두르기 구현.
     const findBone=name=>{
@@ -251,6 +253,7 @@ function attachIchigoGLB(avatar){
       if(bone)swingBones[name]={bone,rest:bone.quaternion.clone()};
     }
     avatar.userData.ichigoSwingBones=swingBones;
+    console.info('[JMC] 이치고 검술 본 연결:',Object.keys(swingBones));
     // 구매 GLB에서 검(Cube.023)은 원래 손 뼈 바깥에 놓여 있다.
     // 현재 월드 위치를 유지하며 hand.R에 연결해야 검이 팔과 함께 움직인다.
     const swordHand=findBone('hand.R');
@@ -356,7 +359,8 @@ function updateIchigoSwordSwing(avatar,now){
   if(!avatar || avatar.userData.animal!=='ichigo')return;
   const start=avatar.userData.ichigoSwingStart;
   const bones=avatar.userData.ichigoSwingBones;
-  if(!Number.isFinite(start) || !bones || !Object.keys(bones).length)return;
+  if(!Number.isFinite(start))return;
+  // 뼈 이름이 바뀌어도 상체와 칼 궤적 모션은 계속 표시한다.
 
   const t=THREE.MathUtils.clamp((now-start)/ICHIGO_SWING_MS,0,1);
   const ease=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
@@ -377,10 +381,24 @@ function updateIchigoSwordSwing(avatar,now){
     'forearm.R':[ .71*ready-.99*cut, .22*ready-.31*cut,-.27*ready+.49*cut],
     'hand.R':[-.51*ready+.81*cut, .16*ready-.38*cut,-.28*ready+.42*cut]
   };
-  for(const [name,item] of Object.entries(bones)){
+  for(const [name,item] of Object.entries(bones||{})){
     const [x,y,z]=poses[name]||[0,0,0];
     item.bone.quaternion.copy(item.rest).multiply(
       new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ'))
+    );
+  }
+
+  // GLB의 스킨/리깅 영향으로 손목 회전이 약하게 보이는 경우에도
+  // 모델 전체에 짧은 사선 베기 동작을 주어 확실히 보이도록 한다.
+  // root의 이동/회전이나 서버 충돌 판정에는 손대지 않는다.
+  const model=avatar.userData.ichigoModel;
+  const modelRest=avatar.userData.ichigoModelRestQuaternion;
+  if(model && modelRest){
+    const modelX=-.11*ready+.18*cut;
+    const modelY=-.20*ready+.25*cut;
+    const modelZ=.19*ready-.31*cut;
+    model.quaternion.copy(modelRest).multiply(
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(modelX,modelY,modelZ,'XYZ'))
     );
   }
 
@@ -407,7 +425,7 @@ function updateIchigoSwordSwing(avatar,now){
       trail.children[1].material.opacity=.92*Math.sin(Math.PI*u);
       trail.rotation.z=-1.36+2.75*u;
       trail.rotation.y=-.22+.46*u;
-      const hand=bones['hand.R']?.bone;
+      const hand=bones?.['hand.R']?.bone;
       const body=avatar.userData.bodyGroup;
       if(hand&&body){
         avatar.updateMatrixWorld(true);
@@ -420,7 +438,8 @@ function updateIchigoSwordSwing(avatar,now){
   }
 
   if(t>=1){
-    for(const item of Object.values(bones))item.bone.quaternion.copy(item.rest);
+    for(const item of Object.values(bones||{}))item.bone.quaternion.copy(item.rest);
+    if(model && modelRest)model.quaternion.copy(modelRest);
     if(sword && swordRest)sword.quaternion.copy(swordRest);
     avatar.userData.ichigoSwingStart=undefined;
     if(trail){
@@ -4421,6 +4440,7 @@ function animate(now){
       Math.sin(now*.002)*.025;
     updateMajinBuuAnimation(previewModel,dt,now,false);
     updateIchigoAnimation(previewModel,dt,now,false);
+    updateIchigoSwordSwing(previewModel,now);
   }
 
   if(!$('profile-modal').hidden){
@@ -4570,6 +4590,8 @@ function animate(now){
   for(const a of others.values())animateNpcModel(a,now);
   updateNpcUi();
   raidClient.update(now,dt);
+  // 실제 렌더링 직전에 검술 자세를 적용한다. 별도 RAF 루프와의 경쟁 제거.
+  for(const avatar of [myAvatar,...others.values()])updateIchigoSwordSwing(avatar,now);
   renderer.render(scene,camera);
 }
 
@@ -5564,9 +5586,6 @@ function updateMagic(now){
           .2
         );
   }
-
-  // 리깅된 이치고 오른팔·검의 휘두르기(본인과 다른 이용자 모두).
-  for(const avatar of [myAvatar,...others.values()])updateIchigoSwordSwing(avatar,now);
 
   // 참백도 참격 모션을 다른 이용자에게도 표시
   for(const avatar of [myAvatar,...others.values()]){
