@@ -97,22 +97,126 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
     for(const [id,d] of drops) if(!wanted.has(id)) {scene.remove(d.group);drops.delete(id);}
     for(const d of list||[]) if(!drops.has(d.id))addDrop(d);
   }
-  const shieldGeometry=new THREE.SphereGeometry(1.28,22,14);
+  const shieldCoreGeometry=new THREE.SphereGeometry(1.16,28,22);
+  const shieldOuterGeometry=new THREE.SphereGeometry(1.34,20,16);
+  const shieldRingGeometry=new THREE.TorusGeometry(1.08,.035,10,72);
+  const shieldLineGeometry=new THREE.IcosahedronGeometry(1.26,1);
+  const shieldPulseGeometry=new THREE.RingGeometry(.92,1.16,48);
+
+  function disposeNode(node){
+    if(!node)return;
+    if(node.geometry && node.geometry.dispose) node.geometry.dispose();
+    const mats=Array.isArray(node.material)?node.material:[node.material];
+    mats.filter(Boolean).forEach(m=>m.dispose && m.dispose());
+  }
+
+  function spawnShieldBreak(position){
+    const burst=new THREE.Group();
+    const ring=new THREE.Mesh(
+      shieldPulseGeometry,
+      new THREE.MeshBasicMaterial({
+        color:0x9af6ff,transparent:true,opacity:.85,
+        side:THREE.DoubleSide,depthWrite:false,
+        blending:THREE.AdditiveBlending
+      })
+    );
+    ring.rotation.x=Math.PI/2;
+    const flash=new THREE.Mesh(
+      new THREE.SphereGeometry(.5,20,16),
+      new THREE.MeshBasicMaterial({
+        color:0xd8ffff,transparent:true,opacity:.45,
+        depthWrite:false,blending:THREE.AdditiveBlending
+      })
+    );
+    burst.add(ring,flash);
+    burst.position.copy(position);
+    burst.position.y+=1.1;
+    burst.userData={born:performance.now()};
+    burst.renderOrder=8;
+    scene.add(burst);
+    const tick=()=>{
+      const age=performance.now()-burst.userData.born;
+      if(age>280){
+        scene.remove(burst);
+        burst.traverse(disposeNode);
+        return;
+      }
+      const t=age/280;
+      const s=1+.9*t;
+      ring.scale.set(s,s,s);
+      flash.scale.setScalar(1+.55*t);
+      ring.material.opacity=.85*(1-t);
+      flash.material.opacity=.45*(1-t);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
   function showShield(playerId,until) {
     const previous=shields.get(playerId);
     if(previous){previous.until=until;return;}
-    const mesh=new THREE.Mesh(shieldGeometry,new THREE.MeshBasicMaterial({
-      color:0x54dfff,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide
-    }));
-    mesh.renderOrder=6;
-    scene.add(mesh);
-    shields.set(playerId,{mesh,until});
+
+    const group=new THREE.Group();
+
+    const core=new THREE.Mesh(
+      shieldCoreGeometry,
+      new THREE.MeshBasicMaterial({
+        color:0x54dfff,transparent:true,opacity:.12,
+        depthWrite:false,side:THREE.DoubleSide,
+        blending:THREE.AdditiveBlending
+      })
+    );
+
+    const outer=new THREE.Mesh(
+      shieldOuterGeometry,
+      new THREE.MeshBasicMaterial({
+        color:0xb8fbff,transparent:true,opacity:.08,
+        wireframe:true,depthWrite:false,
+        blending:THREE.AdditiveBlending
+      })
+    );
+
+    const ringA=new THREE.Mesh(
+      shieldRingGeometry,
+      new THREE.MeshBasicMaterial({
+        color:0x86f7ff,transparent:true,opacity:.62,
+        depthWrite:false,blending:THREE.AdditiveBlending
+      })
+    );
+    ringA.rotation.x=Math.PI/2;
+
+    const ringB=new THREE.Mesh(
+      shieldRingGeometry,
+      new THREE.MeshBasicMaterial({
+        color:0x6addff,transparent:true,opacity:.42,
+        depthWrite:false,blending:THREE.AdditiveBlending
+      })
+    );
+    ringB.rotation.set(Math.PI/3.2,0,Math.PI/5);
+
+    const lineMesh=new THREE.Mesh(
+      shieldLineGeometry,
+      new THREE.MeshBasicMaterial({
+        color:0xb3ffff,transparent:true,opacity:.12,
+        wireframe:true,depthWrite:false,
+        blending:THREE.AdditiveBlending
+      })
+    );
+
+    group.add(core,outer,ringA,ringB,lineMesh);
+    group.renderOrder=6;
+    scene.add(group);
+    shields.set(playerId,{
+      group,core,outer,ringA,ringB,lineMesh,
+      until,startedAt:performance.now()
+    });
   }
-  function removeShield(playerId) {
+  function removeShield(playerId,{burst=false}={}) {
     const entry=shields.get(playerId);
     if(!entry)return;
-    scene.remove(entry.mesh);
-    entry.mesh.material.dispose();
+    if(burst) spawnShieldBreak(entry.group.position);
+    scene.remove(entry.group);
+    entry.group.traverse(disposeNode);
     shields.delete(playerId);
   }
   function onMessage(m) {
@@ -127,7 +231,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
     }
     if(m.type==='shield_drops'){syncDrops(m.drops);return true;}
     if(m.type==='shield_active'){showShield(String(m.playerId),Number(m.activeUntil)||0);return true;}
-    if(m.type==='shield_block'){removeShield(String(m.playerId));return true;}
+    if(m.type==='shield_block'){removeShield(String(m.playerId),{burst:true});return true;}
     if(m.type==='shield_notice'){
       const note=document.createElement('div');note.textContent=String(m.message||'');
       note.style.cssText='position:absolute;top:95px;left:50%;transform:translateX(-50%);z-index:90;background:#122b40;color:#d2f7ff;padding:10px;border-radius:10px;pointer-events:none;font:700 12px Arial';
@@ -207,9 +311,21 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
       if(s.until<=Date.now()){removeShield(id);continue;}
       const avatar=String(id)===String(getMyId())?getAvatar():getOthers().get(id);
       if(!avatar){removeShield(id);continue;}
-      s.mesh.position.copy(avatar.position);
-      s.mesh.position.y+=1.1;
-      s.mesh.material.opacity=.12+Math.sin(now*.008)*.035;
+      const life=Math.max(0,(s.until-Date.now())/1000);
+      const pulse=.5+.5*Math.sin(now*.007);
+      const slowPulse=.5+.5*Math.sin(now*.0035+(s.startedAt||0)*.001);
+      s.group.position.copy(avatar.position);
+      s.group.position.y+=1.1;
+      s.group.rotation.y+=.018;
+      s.core.material.opacity=.10+pulse*.06;
+      s.outer.material.opacity=.06+slowPulse*.06;
+      s.lineMesh.material.opacity=.08+pulse*.08;
+      s.ringA.material.opacity=.38+pulse*.22;
+      s.ringB.material.opacity=.22+slowPulse*.18;
+      s.ringA.rotation.z+=.022;
+      s.ringB.rotation.y-=.017;
+      const scale=1+(pulse*.018)+(life<2?(2-life)*.025:0);
+      s.group.scale.setScalar(scale);
     }
     const remaining=Math.max(0,state.activeUntil-Date.now());
     timeLabel.textContent=remaining>0?`🛡 방어 중 ${(remaining/1000).toFixed(1)}초`:'';
