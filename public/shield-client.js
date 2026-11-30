@@ -264,7 +264,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
     const mobile=window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
     const hp=document.getElementById('jmc-hp-hud');
     if (hp) {
-      const desired=mobile?'84px':'155px';
+      const desired=mobile?'84px':'118px';
       if (hp.style.getPropertyValue('height')!==desired ||
           hp.style.getPropertyPriority('height')!=='important') {
         hp.style.setProperty('height',desired,'important');
@@ -275,11 +275,9 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
       }
     }
     const missileIndicator=document.getElementById('jmc-missile-inventory');
-    const chat=sceneEl.querySelector('.jmc-scene-chat');
-    const chatExpanded=!!(chat && !chat.classList.contains('jmc-chat-collapsed'));
     const gameRect=sceneEl.getBoundingClientRect();
     if (!missileIndicator || !missileIndicator.getClientRects().length ||
-        getComputedStyle(missileIndicator).visibility==='hidden' || chatExpanded) {
+        getComputedStyle(missileIndicator).visibility==='hidden') {
       ui.style.display='none';
     } else {
       const r=missileIndicator.getBoundingClientRect();
