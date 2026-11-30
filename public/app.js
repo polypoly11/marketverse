@@ -4924,6 +4924,13 @@ function connect(){
   };
 
   socket.onclose=event=>{
+    // 동일 구글 계정의 최신 접속이 우선. 종료된 기기는 자동 재접속 금지.
+    if(event.code===4009){
+      $('connection').textContent='● 다른 기기에서 접속됨';
+      alert('같은 Google 계정이 다른 기기에서 접속했습니다.\n이 기기의 게임 연결이 종료되었습니다.');
+      return;
+    }
+
     if(event.code===4001)showDeathPopup();
 
     if(defeated){
