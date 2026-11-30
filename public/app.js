@@ -265,13 +265,28 @@ function attachIchigoGLB(avatar){
     }else{
       console.warn('[JMC] 이치고 참백도/오른손 본을 찾지 못했습니다.');
     }
-    // 캐릭터 근처에서만 순간적으로 빛나는 검 궤적(서버 공격 판정에는 영향 없음).
+    // 검의 이동 방향을 보여주는 2중 초승달 궤적. 서버의 공격 판정에는 영향을 주지 않는다.
     const trail=new THREE.Group();
-    const trailMat=new THREE.MeshBasicMaterial({color:0x5cefff,transparent:true,
-      opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
-    const trailMesh=new THREE.Mesh(new THREE.TorusGeometry(.83,.045,5,54,Math.PI*1.15),trailMat);
-    trailMesh.rotation.z=-.40;
-    trail.add(trailMesh);
+    const trailMat=new THREE.MeshBasicMaterial({
+      color:0x5cefff,transparent:true,opacity:0,
+      side:THREE.DoubleSide,depthWrite:false,depthTest:false,
+      blending:THREE.AdditiveBlending
+    });
+    const trailMesh=new THREE.Mesh(
+      new THREE.TorusGeometry(.91,.065,6,64,Math.PI*1.22),trailMat
+    );
+    trailMesh.rotation.z=-.58;
+    const coreMat=new THREE.MeshBasicMaterial({
+      color:0xffffff,transparent:true,opacity:0,
+      side:THREE.DoubleSide,depthWrite:false,depthTest:false,
+      blending:THREE.AdditiveBlending
+    });
+    const trailCore=new THREE.Mesh(
+      new THREE.TorusGeometry(.88,.020,4,64,Math.PI*1.22),coreMat
+    );
+    trailCore.rotation.z=-.58;
+    trailCore.position.z=.015;
+    trail.add(trailMesh,trailCore);
     trail.position.set(0,1.30,.63);
     trail.visible=false;
     body.add(trail);
@@ -324,19 +339,19 @@ function updateIchigoAnimation(avatar,dt,now,walking=false){
   playIchigoAnimation(avatar,walking?'walk':'idle');
 }
 
-// 월아천충 발동 시, 실제 GLB 뼈대를 움직이는 0.55초 검술 모션.
-// 기본 포즈 복원까지 처리해 연속 공격 시 팔이 뒤틀리지 않도록 한다.
-// 공격이 200ms 간격으로 연속 발사되더라도 검술 동작이 매번 0프레임으로
-// 리셋되지 않도록 한 번의 베기를 끝낸 뒤 다음 동작을 시작한다.
-const ICHIGO_SWING_MS=440;
+// 이치고 참백도 검술: 준비 → 어깨 위로 들어올리기 → 빠른 사선 베기 → 복귀.
+// 구매한 GLB의 shoulder.R / upper_arm.R / forearm.R / hand.R과
+// hand.R에 붙인 Cube.023 검을 함께 움직인다. 공격 판정·서버 메시에는 영향을 주지 않는다.
+const ICHIGO_SWING_MS=560;
 function beginIchigoSwordSwing(avatar){
   if(!avatar || avatar.userData.animal!=='ichigo')return;
   const now=performance.now();
   const start=avatar.userData.ichigoSwingStart;
+  // A키를 200ms 간격으로 누르고 있어도 매번 첫 프레임으로 되돌아가지 않게 한다.
   if(Number.isFinite(start) && now-start<ICHIGO_SWING_MS)return;
   avatar.userData.ichigoSwingStart=now;
+  avatar.userData.ichigoSwingQueued=true;
 }
-
 function updateIchigoSwordSwing(avatar,now){
   if(!avatar || avatar.userData.animal!=='ichigo')return;
   const start=avatar.userData.ichigoSwingStart;
@@ -345,21 +360,22 @@ function updateIchigoSwordSwing(avatar,now){
 
   const t=THREE.MathUtils.clamp((now-start)/ICHIGO_SWING_MS,0,1);
   const ease=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
-  // 0~0.20: 칼을 뒤로 당김, 0.20~0.64: 크게 사선 베기, 0.64~1: 복귀.
+  // 0~22% 검을 뒤로, 22~59% 빠르고 큰 대각선 베기, 59~100% 회복.
   let ready=0,cut=0;
-  if(t<.20){ready=ease(t/.20);}
-  else if(t<.64){
-    const u=ease((t-.20)/.44);
-    ready=1-u; cut=u;
-  }else if(t<1){cut=1-ease((t-.64)/.36);}
+  if(t<.22){ready=ease(t/.22);}
+  else if(t<.59){
+    const u=ease((t-.22)/.37);
+    ready=1-u;
+    cut=u;
+  }else if(t<1){cut=1-ease((t-.59)/.41);}
 
-  // 기존의 상체뼈 회전은 얼굴·머리카락 정렬을 흐트러뜨려 제외한다.
-  // 검을 쥔 오른쪽 어깨/팔꿈치/손목만 크게 움직인다.
+  // 복원된 얼굴 메시와 머리카락 리깅을 망가뜨리지 않도록 오른팔만 제어.
+  // 기존보다 어깨·상완의 움직임을 크게 하고 손목을 끝까지 따라오게 한다.
   const poses={
-    'shoulder.R':[-.30*ready+.72*cut, -.48*ready+.78*cut, .48*ready-.83*cut],
-    'upper_arm.R':[-.85*ready+1.28*cut, -.52*ready+.76*cut, .48*ready-.73*cut],
-    'forearm.R':[ .52*ready-.71*cut, .12*ready-.16*cut, -.14*ready+.30*cut],
-    'hand.R':[-.35*ready+.53*cut, .10*ready-.25*cut, -.18*ready+.22*cut]
+    'shoulder.R':[-.58*ready+1.10*cut,-.62*ready+1.05*cut, .65*ready-1.19*cut],
+    'upper_arm.R':[-1.22*ready+1.63*cut,-.66*ready+1.00*cut, .77*ready-1.04*cut],
+    'forearm.R':[ .71*ready-.99*cut, .22*ready-.31*cut,-.27*ready+.49*cut],
+    'hand.R':[-.51*ready+.81*cut, .16*ready-.38*cut,-.28*ready+.42*cut]
   };
   for(const [name,item] of Object.entries(bones)){
     const [x,y,z]=poses[name]||[0,0,0];
@@ -368,46 +384,49 @@ function updateIchigoSwordSwing(avatar,now){
     );
   }
 
-  // ★ 검 자체도 오른손 좌표계에서 회전: GLB 본의 미세 움직임만으로
-  // 베기가 보이지 않던 문제 보완. 준비 → 강한 대각선 참격 → 원위치.
+  // GLB 검 메시도 오른손에 연결한 상태에서 크게 회전시킨다.
   const sword=avatar.userData.ichigoPurchasedSword;
   const swordRest=avatar.userData.ichigoSwordRestQuaternion;
   if(sword && swordRest){
-    // 원본 칼의 방향을 보존하며, Z축 대각선 베기와 X축 휘두르기를 동시에 수행.
-    const swingZ=0.85*ready-1.85*cut;
-    const swingX=-0.33*ready+0.65*cut;
-    const swingY=-0.22*ready+0.40*cut;
+    const swingZ=1.20*ready-2.55*cut;
+    const swingX=-.53*ready+.94*cut;
+    const swingY=-.40*ready+.62*cut;
     sword.quaternion.copy(swordRest).multiply(
       new THREE.Quaternion().setFromEuler(new THREE.Euler(swingX,swingY,swingZ,'XYZ'))
     );
   }
 
+  // 칼이 지나간 궤적을 짧고 밝게 표시: 검이 실제로 휘둘러진다는 시각적 피드백.
   const trail=avatar.userData.ichigoSwingTrail;
   if(trail){
-    const show=t>.22&&t<.69;
+    const show=t>.22&&t<.64;
     trail.visible=show;
     if(show){
-      const u=ease((t-.22)/.47);
-      const light=trail.children[0];
-      light.material.opacity=.88*Math.sin(Math.PI*u);
-      trail.rotation.z=-1.2+2.15*u;
-      // 실제 검 끝 근처에서 빛이 나도록 손의 위치를 따라간다.
+      const u=ease((t-.22)/.42);
+      trail.children[0].material.opacity=.94*Math.sin(Math.PI*u);
+      trail.children[1].material.opacity=.92*Math.sin(Math.PI*u);
+      trail.rotation.z=-1.36+2.75*u;
+      trail.rotation.y=-.22+.46*u;
       const hand=bones['hand.R']?.bone;
       const body=avatar.userData.bodyGroup;
       if(hand&&body){
         avatar.updateMatrixWorld(true);
         const world=hand.getWorldPosition(new THREE.Vector3());
         trail.position.copy(body.worldToLocal(world));
-        trail.position.y+=.24;
-        trail.position.z+=.22;
+        trail.position.y+=.15;
+        trail.position.z+=.38;
       }
     }
   }
+
   if(t>=1){
     for(const item of Object.values(bones))item.bone.quaternion.copy(item.rest);
     if(sword && swordRest)sword.quaternion.copy(swordRest);
     avatar.userData.ichigoSwingStart=undefined;
-    if(trail)trail.visible=false;
+    if(trail){
+      trail.visible=false;
+      for(const part of trail.children)part.material.opacity=0;
+    }
   }
 }
 
