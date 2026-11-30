@@ -212,14 +212,24 @@ function attachIchigoGLB(avatar){
   if(!body || avatar.userData.ichigoGLBRequested)return;
   avatar.userData.ichigoGLBRequested=true;
   const fallback=body.children.slice();
+  // GLB 비동기 로딩 전 임시 이치고 모델이 잠깐 보이는 현상 방지.
+  // GLB 로딩이 실패한 경우에만 기존 폴백 모델을 다시 표시한다.
+  fallback.forEach(child=>child.visible=false);
   void loadIchigoGLB().then(gltf=>{
-    if(!gltf || !avatar.parent || avatar.userData.ichigoModel)return;
+    if(!avatar.parent || avatar.userData.ichigoModel)return;
+    if(!gltf){
+      fallback.forEach(child=>child.visible=true);
+      return;
+    }
     const model=cloneSkinnedModel(gltf.scene);
     model.updateMatrixWorld(true);
     const bounds=new THREE.Box3().setFromObject(model);
     const size=new THREE.Vector3();
     bounds.getSize(size);
-    if(!Number.isFinite(size.y)||size.y<=.001)return;
+    if(!Number.isFinite(size.y)||size.y<=.001){
+      fallback.forEach(child=>child.visible=true);
+      return;
+    }
     // root의 CHARACTER_SCALE(0.7)은 그대로 두고 모델 높이를 일치시킴.
     model.scale.multiplyScalar(Math.min(100,Math.max(.001,2.95/size.y)));
     model.updateMatrixWorld(true);
