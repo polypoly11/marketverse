@@ -11,7 +11,8 @@ export function createMissileSystem({
   broadcast,
   raid,
   recordPvpKill,
-  presence
+  presence,
+  shieldSystem
 }) {
 
   // ========================================
@@ -836,6 +837,16 @@ export function createMissileSystem({
             damage: 0, exploded: true});
           return;
         }
+        // 실드 10초 동안 들어온 첫 사용자 미사일만 방어.
+        // 보스 대상은 방어하지 않으며, 피격/피해 판정 전에 차단한다.
+        if (missile.targetId !== 'boss' &&
+            liveTarget?.player &&
+            shieldSystem?.blockMissile(liveTarget.player)) {
+          broadcast({type:'missile_end',id,targetId:missile.targetId,
+            ...impact,damage:0,exploded:true,shielded:true});
+          return;
+        }
+
         broadcast({
           type: 'missile_hit',
           id,
