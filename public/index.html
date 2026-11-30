@@ -4215,16 +4215,12 @@ transform: translate(-50%, -50%) !important;
     window.addEventListener('blur',end);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)end();});
 
-    // 미사일 HUD는 씬의 자식으로 두어 하단 카테고리 스크롤을 따라가지 않게 함.
-    function attachRocket(){
-      const hud=document.getElementById('jmc-missile-inventory');
-      if(hud && hud.parentElement!==scene)scene.appendChild(hud);
-    }
+    // 모바일 미사일 HUD 배치는 아래 ITEM-앵커 스크립트 한 곳에서만 관리.
     let scheduled=false;
     const schedule=()=>{
       if(scheduled)return;
       scheduled=true;
-      requestAnimationFrame(()=>{scheduled=false;attachRocket();updateRocket();});
+      requestAnimationFrame(()=>{scheduled=false;updateRocket();});
     };
     function updateRocket(){
       if(!mobile()){
@@ -4315,6 +4311,29 @@ transform: translate(-50%, -50%) !important;
   schedule();
 })();
 </script>
+
+<!-- 모바일 🚀 발사 버튼: 조작키 컨테이너 내부에 고정해 위치 튐 방지 -->
+<style id="jmc-mobile-missile-stable-control-20261130">
+@media (max-width:980px), (pointer:coarse) {
+  html body #scene #mobile-actions #jmc-mobile-missile-fire {
+    position: relative !important;
+    inset: auto !important;
+    display: flex !important;
+    flex: 0 0 48px !important;
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+    min-height: 48px !important;
+    margin: 0 auto 4px !important;
+    transform: none !important;
+    touch-action: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+}
+@media (min-width:981px) and (pointer:fine) {
+  #jmc-mobile-missile-fire { display:none !important; }
+}
+</style>
 
 </body>
 
