@@ -187,57 +187,72 @@
       return window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
     }
 
+    // PC: HP 아래, 모바일: 게임 화면 왼쪽 상단. 숨겨진 HP는 기준으로 사용하지 않는다.
     function alignInventoryToHp() {
-      const hp = $('jmc-hp-hud');
       const mobile = isMobile();
-      const gap = mobile ? 4 : 8;
+      const hp = $('jmc-hp-hud');
+      const scene = $('scene');
+      const hpRect = hp?.getBoundingClientRect();
+      const sceneRect = scene?.getBoundingClientRect();
+      const hpVisible = !!(hpRect && hpRect.width > 0 && hpRect.height > 0 &&
+        getComputedStyle(hp).display !== 'none' &&
+        getComputedStyle(hp).visibility !== 'hidden');
       const buttonHeight = mobile ? 42 : 72;
-      const rect = hp?.getBoundingClientRect();
+      const width = mobile ? 52 : (hpVisible ? hpRect.width : 62);
+      const gap = mobile ? 4 : 8;
 
-      // HP바가 아직 렌더링되지 않았을 때도 버튼이 사라지지 않도록 처리.
-      const left = rect ? rect.left : 12;
-      const top = rect ? rect.bottom + gap : 220;
-      const width = rect && rect.width > 0 ? rect.width : (mobile ? 52 : 62);
+      let left, top;
+      if (mobile) {
+        // HP를 숨긴 모바일에서도 ITEM을 표시한다.
+        // 조이스틱의 화면 변화에 영향을 덜 받도록 장면 기준으로 고정한다.
+        left = Math.max(8, (sceneRect?.left ?? 0) + 8);
+        top = Math.max(8, (sceneRect?.top ?? 0) + 8);
+      } else if (hpVisible) {
+        left = hpRect.left;
+        top = hpRect.bottom + gap;
+      } else {
+        // PC에서 HP의 크기가 0이면 (0,0)을 사용하지 않고 게임 영역을 기준으로 한다.
+        left = Math.max(8, (sceneRect?.left ?? 0) + 12);
+        top = Math.max(8, (sceneRect?.top ?? 0) + 12);
+      }
 
-      toggle.style.left = `${Math.max(0, left)}px`;
-      toggle.style.top = `${Math.max(0, top)}px`;
-      toggle.style.width = `${width}px`;
-      toggle.style.height = `${buttonHeight}px`;
-      toggle.style.minHeight = `${buttonHeight}px`;
-      toggle.style.padding = mobile ? '3px 2px' : '5px 2px';
+      left = Math.max(8, Math.min(Math.round(left), Math.max(8, window.innerWidth - width - 8)));
+      top = Math.max(8, Math.min(Math.round(top), Math.max(8, window.innerHeight - buttonHeight - 8)));
 
-      // 아이폰 Safari 주소창/노치 변화에도 패널이 화면 안에 머물도록 처리.
+      // 이전 모바일 보정 스크립트가 남긴 important 좌표도 덮어쓴다.
+      toggle.style.setProperty('position', 'fixed', 'important');
+      toggle.style.setProperty('left', `${left}px`, 'important');
+      toggle.style.setProperty('top', `${top}px`, 'important');
+      toggle.style.setProperty('width', `${width}px`, 'important');
+      toggle.style.setProperty('height', `${buttonHeight}px`, 'important');
+      toggle.style.setProperty('min-height', `${buttonHeight}px`, 'important');
+      toggle.style.setProperty('padding', mobile ? '3px 2px' : '5px 2px', 'important');
+      toggle.style.setProperty('display', 'block', 'important');
+      toggle.style.setProperty('visibility', 'visible', 'important');
+      toggle.style.setProperty('opacity', '1', 'important');
+      toggle.style.setProperty('z-index', '9998', 'important');
+
       if (mobile) {
         const viewport = window.visualViewport;
         const vw = viewport?.width || window.innerWidth;
         const vh = viewport?.height || window.innerHeight;
-        panel.style.width = `${Math.max(240, Math.min(350, vw - 16))}px`;
-        panel.style.left = `${Math.max(8, (vw - Math.min(350, vw - 16)) / 2)}px`;
+        const panelWidth = Math.max(240, Math.min(350, vw - 16));
+        panel.style.width = `${panelWidth}px`;
+        panel.style.left = `${Math.max(8, (vw - panelWidth) / 2)}px`;
         panel.style.top = `${Math.max(8, (vh - Math.min(vh - 32, 580)) / 2)}px`;
         panel.style.maxHeight = `${Math.max(180, vh - 32)}px`;
         panel.style.overflowY = 'auto';
         return;
       }
 
-      // 데스크톱 패널은 기존 위치 계산 유지.
       const panelWidth = Math.min(350, window.innerWidth - 20);
       const belowTop = top + buttonHeight + gap;
-      const roomBelow = window.innerHeight - belowTop;
-      const panelLeft = Math.min(Math.max(8, left), Math.max(8, window.innerWidth-panelWidth-8));
+      const panelLeft = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - panelWidth - 8));
       panel.style.width = `${panelWidth}px`;
       panel.style.left = `${panelLeft}px`;
-
-      // 아래 공간이 부족하면 HP바 오른쪽에서 열기.
-      if (mobile && roomBelow < 210 && rect) {
-        const sideLeft = Math.min(Math.max(8, rect.right + 8), Math.max(8, window.innerWidth-panelWidth-8));
-        const sideTop = Math.max(8, Math.min(rect.top, window.innerHeight-140));
-        panel.style.left = `${sideLeft}px`;
-        panel.style.top = `${sideTop}px`;
-      } else {
-        panel.style.top = `${Math.max(8,belowTop)}px`;
-      }
+      panel.style.top = `${Math.max(8, belowTop)}px`;
       const panelTop = Number.parseFloat(panel.style.top) || 8;
-      panel.style.maxHeight = `${Math.max(100, window.innerHeight-panelTop-8)}px`;
+      panel.style.maxHeight = `${Math.max(100, window.innerHeight - panelTop - 8)}px`;
     }
 
     let alignmentPending = false;
