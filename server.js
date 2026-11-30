@@ -584,6 +584,53 @@ app.post('/api/admin/gift-banner/visibility', requireGiftBannerAdmin, async (req
 });
 
 // ========================================
+// 관리자 전용 미지급 기프티콘 재고 초기화
+// - 테스트 쿠폰 재등록을 위한 기능
+// - 이미 지급(assigned)된 쿠폰은 절대 삭제하지 않음
+// - 센드비 업로드와 동일한 advisory lock으로 동시 업로드 보호
+// ========================================
+app.post('/api/admin/sendbee-gifts/reset-unused', requireGiftBannerAdmin, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!pvpPool) return res.status(503).json({error:'PostgreSQL 연결 없음'});
+  if (req.body?.confirmation !== '미지급 쿠폰 초기화' ||
+      !Number.isSafeInteger(req.body?.expectedUnused) || req.body.expectedUnused < 0) {
+    return res.status(400).json({error:'초기화 확인 문구 또는 예상 재고 수량이 올바르지 않습니다.'});
+  }
+  let db;
+  try {
+    db = await pvpPool.connect();
+    await db.query('BEGIN');
+    await db.query('SELECT pg_advisory_xact_lock($1)', [772123]);
+    const before = await db.query(`
+      SELECT COUNT(*)::int AS unused
+      FROM jmc_gift_coupons
+      WHERE status = 'unused'
+    `);
+    const count = before.rows[0].unused;
+    if (count !== req.body.expectedUnused) {
+      await db.query('ROLLBACK');
+      return res.status(409).json({
+        error:'재고 수량이 변경됐습니다. 재고를 새로고침한 뒤 다시 시도하세요.',
+        currentUnused:count
+      });
+    }
+    const deleted = await db.query(`
+      DELETE FROM jmc_gift_coupons
+      WHERE status = 'unused'
+      RETURNING id
+    `);
+    await db.query('COMMIT');
+    return res.json({ok:true,deleted:deleted.rowCount,assignedPreserved:true});
+  } catch(error) {
+    if (db) await db.query('ROLLBACK').catch(()=>{});
+    console.error('[JMC] 미지급 쿠폰 초기화 실패:',error);
+    return res.status(500).json({error:'미지급 쿠폰 초기화 실패. 서버 로그를 확인하세요.'});
+  } finally {
+    if (db) db.release();
+  }
+});
+
+// ========================================
 // 고래 보스 꼬리 광역공격
 // 10초 주기 / 피해 40 / 점프 회피
 // ========================================
