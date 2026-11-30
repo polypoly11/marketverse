@@ -1125,12 +1125,8 @@ function makeLoot() {
     if(isBoss && !whale) {
       makeWhale();
 
-      // 사이버 고래 로딩 중에는 기존 고래 외형 숨김
-      for (const child of whale.root.children) {
-        if (!child.isSprite) {
-          child.visible = false;
-        }
-      }
+      // GLB 로딩 중에는 기존 고래 외형을 유지한다.
+      // 새 GLB 적용 직후에만 기존 외형을 숨긴다.
     }
 
     // 사이버 고래 자동 불러오기
@@ -1263,7 +1259,9 @@ case 'boss_tail_strike':
 
 case 'boss_tail_result':
   if (!isMobileTailUI()) {
-    if (m.dodged) {
+    if (m.shielded) {
+      say('🛡 실드 방어 성공! 고래 꼬리치기 피해 0');
+    } else if (m.dodged) {
       say('✅ 점프 성공! 고래 공격 회피 · 피해 0');
     } else {
       say('💥 고래 꼬리 공격 적중! HP -40');
@@ -1496,7 +1494,9 @@ function jmcTailOnMessage(m) {
   if (m.type === 'boss_tail_result') {
 
 if (!isMobileTailUI() && !m.outOfRange) {
-  if (m.dodged) {
+  if (m.shielded) {
+    say('🛡 실드 방어 성공! 고래 꼬리치기 피해 0');
+  } else if (m.dodged) {
     say('✅ 점프 성공! 고래 공격 회피');
   } else {
     say('💥 고래 꼬리 공격 적중! HP -40');
