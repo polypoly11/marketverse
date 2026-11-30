@@ -12,6 +12,7 @@ import {
 } from './admin.js';
 import {createBossRaid} from './boss-raid.js';
 import {createGoogleAuth} from './google-auth.js';
+import {mountSendbeeGiftImport} from './sendbee-gift-import.js';
 
 const app = express();
 
@@ -496,6 +497,9 @@ mountAdmin(app, {
   missileSystem,
   googleAuth
 });
+
+// 센드비 PIN 쿠폰 일괄 등록 및 재고 조회 API
+mountSendbeeGiftImport(app, pvpPool);
 
 // ========================================
 // 고래 보스 꼬리 광역공격
