@@ -1153,14 +1153,16 @@ html body.jmc-compact-header #jmc-header-help {
     display: none !important;
   }
 </style>
-  
-<!-- 최초 접속 시 JMC 휴식공간 문구 표시 방지 -->
-<style>
-  .scene-wrap .lounge-title-row > h1 {
-    display: none !important;
-  }
+<!-- 운영자 공지 메모장 팝업: PC/모바일 공통 -->
+<style id="jmc-notice-notebook-20261201">
+  #jmc-mobile-notice-overlay:not([hidden]){display:flex !important;position:fixed !important;inset:0 !important;align-items:center !important;justify-content:center !important;z-index:20050 !important;background:rgba(2,10,18,.75) !important;padding:16px !important;box-sizing:border-box !important;}
+  #jmc-mobile-notice-dialog{width:min(100%,440px) !important;max-height:min(80dvh,700px);display:flex;flex-direction:column;}
+  #jmc-notice-list{overflow-y:auto;min-height:90px;max-height:55dvh;margin:14px 0;padding:6px 10px 6px 16px;background:repeating-linear-gradient(to bottom,rgba(31,52,70,.3) 0,rgba(31,52,70,.3) 29px,rgba(187,166,117,.15) 30px,rgba(31,52,70,.3) 31px);border-left:2px solid rgba(207,168,105,.55);border-radius:6px;}
+  #jmc-notice-list .jmc-notice-entry{padding:9px 0 13px;border-bottom:1px dashed rgba(188,196,206,.26);}
+  #jmc-notice-list .jmc-notice-entry:last-child{border-bottom:0;}
+  #jmc-notice-list .jmc-notice-entry time{display:block;color:#e9ca8c;font-size:11px;font-weight:700;margin-bottom:5px;}
+  #jmc-notice-list .jmc-notice-entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 !important;color:#e6eef8 !important;font-size:13px !important;line-height:1.85 !important;}
 </style>
-
 </head>
 
 <body>
@@ -1580,7 +1582,7 @@ html body.jmc-compact-header #jmc-header-help {
 
 <script
   type="module"
-  src="/app.js?v=giftmining-animal-face-clean-20261130-02"
+  src="/app.js?v=20261130-model-preload-v1"
 ></script>
   <!-- ======================================
        모바일 액션 버튼 키보드 연결
@@ -4679,12 +4681,53 @@ transform: translate(-50%, -50%) !important;
     const overlay=document.createElement('div');
     overlay.id='jmc-mobile-notice-overlay';
     overlay.hidden=true;
-    overlay.innerHTML='<div id="jmc-mobile-notice-dialog" role="dialog" aria-modal="true" aria-labelledby="jmc-mobile-notice-title" tabindex="-1"><h2 id="jmc-mobile-notice-title">📢 공지사항</h2><p>현재 등록된 공지사항이 없습니다.</p><button id="jmc-mobile-notice-close" type="button">닫기</button></div>';
+    overlay.innerHTML='<div id="jmc-mobile-notice-dialog" role="dialog" aria-modal="true" aria-labelledby="jmc-mobile-notice-title" tabindex="-1"><h2 id="jmc-mobile-notice-title">📢 공지사항</h2><div id="jmc-notice-list" role="status" aria-live="polite"><p>공지사항을 불러오는 중...</p></div><button id="jmc-mobile-notice-close" type="button">닫기</button></div>';
     document.body.appendChild(overlay);
+    const noticeList=overlay.querySelector('#jmc-notice-list');
+    let requestId=0;
+    async function loadNotices(){
+      const seq=++requestId;
+      noticeList.replaceChildren();
+      const loading=document.createElement('p');
+      loading.textContent='공지사항을 불러오는 중...';
+      noticeList.append(loading);
+      try {
+        const response=await fetch('/api/notices',{cache:'no-store',credentials:'same-origin'});
+        if(!response.ok)throw new Error('HTTP '+response.status);
+        const data=await response.json();
+        if(seq!==requestId)return;
+        noticeList.replaceChildren();
+        const entries=Array.isArray(data.notices)?data.notices:[];
+        if(!entries.length){
+          const empty=document.createElement('p');
+          empty.textContent='현재 등록된 공지사항이 없습니다.';
+          noticeList.append(empty);
+          return;
+        }
+        for(const entry of entries){
+          const item=document.createElement('article');
+          item.className='jmc-notice-entry';
+          const date=document.createElement('time');
+          const parsed=new Date(entry.created_at);
+          date.textContent=Number.isNaN(parsed.getTime())?'운영자 공지':parsed.toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
+          const body=document.createElement('p');
+          body.textContent=String(entry.message||''); // HTML 삽입 방지
+          item.append(date,body);
+          noticeList.append(item);
+        }
+      } catch(error){
+        if(seq!==requestId)return;
+        noticeList.replaceChildren();
+        const fail=document.createElement('p');
+        fail.textContent='공지사항을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.';
+        noticeList.append(fail);
+      }
+    }
     const close=overlay.querySelector('#jmc-mobile-notice-close');
     function hide(){overlay.hidden=true;button.setAttribute('aria-expanded','false');button.focus();}
     button.addEventListener('click',()=>{
       overlay.hidden=false;
+      loadNotices();
       button.setAttribute('aria-expanded','true');
       close.focus();
     });
@@ -5001,14 +5044,14 @@ transform: translate(-50%, -50%) !important;
     max-width:calc(100% - 16px) !important;
   }
 
-  /* 큰 채팅: 고래 상태 표시줄 아래부터 게임 화면 하단까지 반응형으로 활용 */
+  /* 모바일 채팅 전체 펼침: 화면을 덮지 않도록 하단 40% 이내로 제한 */
   html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) {
     position:absolute !important;
-    inset:clamp(62px, 13%, 90px) 8px 8px 8px !important;
-    width:auto !important;
-    height:auto !important;
+    inset:auto 8px 8px 8px !important;
+    width:calc(100% - 16px) !important;
+    height:min(290px, 40%) !important;
     min-height:0 !important;
-    max-height:none !important;
+    max-height:40% !important;
     z-index:1100 !important;
     display:flex !important;
     flex-direction:column !important;
@@ -5016,11 +5059,11 @@ transform: translate(-50%, -50%) !important;
     padding:10px !important;
     border:1px solid rgba(183,208,233,.33) !important;
     border-radius:16px !important;
-    background:rgba(8,20,34,.96) !important;
+    background:rgba(8,20,34,.94) !important;
     box-shadow:0 10px 30px rgba(0,0,0,.46) !important;
     overflow:hidden !important;
-    backdrop-filter:blur(14px);
-    -webkit-backdrop-filter:blur(14px);
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
   }
 
   /* 메시지 부분만 유동적으로 스크롤; 입력창은 늘 아래에 고정 */
