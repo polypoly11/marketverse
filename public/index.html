@@ -5019,6 +5019,38 @@ transform: translate(-50%, -50%) !important;
   }
 }
 </style>
+
+<!-- POLYVERSE: 중복 캐릭터 설정 버튼 최종 정리 (기존 참조 노드 유지) -->
+<style id="polyverse-single-character-button-final-20261130">
+  html body > header .top button#rename,
+  html body.jmc-compact-header > header .top button#rename,
+  html body > header button#rename,
+  html body.jmc-compact-header > header button#rename {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+</style>
+<script id="polyverse-single-character-button-lock-20261130">
+(function () {
+  'use strict';
+  function hideLegacyRenameButton() {
+    const legacy = document.getElementById('rename');
+    if (!legacy) return;
+    // app.js의 기존 요소 참조와 이벤트는 유지하고, UI에서만 제외한다.
+    legacy.style.setProperty('display', 'none', 'important');
+    legacy.style.setProperty('visibility', 'hidden', 'important');
+    legacy.style.setProperty('pointer-events', 'none', 'important');
+    legacy.setAttribute('aria-hidden', 'true');
+    legacy.tabIndex = -1;
+  }
+  hideLegacyRenameButton();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', hideLegacyRenameButton, {once:true});
+  }
+  window.addEventListener('load', hideLegacyRenameButton, {once:true});
+})();
+</script>
 </body>
 
 
