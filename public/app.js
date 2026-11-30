@@ -242,7 +242,18 @@ function attachIchigoGLB(avatar){
     avatar.userData.ichigoModelRestQuaternion=model.quaternion.clone();
     avatar.userData.ichigoFallback=fallback;
     // 리깅된 이치고의 오른팔/상체 뼈를 저장해 직접 참백도 휘두르기 구현.
+    // 실제 SkinnedMesh의 skeleton에 바인딩된 본을 우선 사용한다.
+    // 장면 트리의 이름만 같은 뼈가 아닌, 화면의 팔 메시를 변형시키는 뼈를 제어한다.
+    const boundBones=new Map();
+    model.traverse(node=>{
+      if(node.isSkinnedMesh && node.skeleton){
+        for(const bone of node.skeleton.bones){
+          if(bone?.name && !boundBones.has(bone.name))boundBones.set(bone.name,bone);
+        }
+      }
+    });
     const findBone=name=>{
+      if(boundBones.has(name))return boundBones.get(name);
       let result=null;
       model.traverse(node=>{if(!result && node.isBone && node.name===name)result=node;});
       return result;
@@ -250,7 +261,7 @@ function attachIchigoGLB(avatar){
     const swingBones={};
     for(const name of ['shoulder.R','upper_arm.R','forearm.R','hand.R']){
       const bone=findBone(name);
-      if(bone)swingBones[name]={bone,rest:bone.quaternion.clone()};
+      if(bone)swingBones[name]={bone,rest:bone.quaternion.clone(),restPosition:bone.position.clone()};
     }
     avatar.userData.ichigoSwingBones=swingBones;
     console.info('[JMC] 이치고 검술 본 연결:',Object.keys(swingBones));
@@ -383,9 +394,27 @@ function updateIchigoSwordSwing(avatar,now){
   };
   for(const [name,item] of Object.entries(bones||{})){
     const [x,y,z]=poses[name]||[0,0,0];
-    item.bone.quaternion.copy(item.rest).multiply(
+    // GLB의 메타리그는 본 로컬축이 비스듬하다. 기본 회전 앞에 참격 회전을
+    // 적용해 팔이 몸통에 붙은 채로 보이던 현상을 줄인다.
+    item.bone.quaternion.copy(item.rest).premultiply(
       new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ'))
     );
+    if(item.restPosition)item.bone.position.copy(item.restPosition);
+  }
+  // 회전만으로 팔 변화가 잘 보이지 않는 GLB에도 확실히 적용되는 위치 보정.
+  // 어깨 관절을 뒤로 빼며 들어올린 뒤, 전방으로 크게 내려베는 3단 동작.
+  const shoulder=bones?.['shoulder.R'];
+  if(shoulder?.restPosition){
+    shoulder.bone.position.copy(shoulder.restPosition);
+    shoulder.bone.position.x+=-.27*ready+.34*cut;
+    shoulder.bone.position.y+= .32*ready-.18*cut;
+    shoulder.bone.position.z+=-.24*ready+.25*cut;
+  }
+  const upper=bones?.['upper_arm.R'];
+  if(upper?.restPosition){
+    upper.bone.position.copy(upper.restPosition);
+    upper.bone.position.x+=-.09*ready+.06*cut;
+    upper.bone.position.z+=-.10*ready+.06*cut;
   }
 
   // GLB의 스킨/리깅 영향으로 손목 회전이 약하게 보이는 경우에도
@@ -438,7 +467,10 @@ function updateIchigoSwordSwing(avatar,now){
   }
 
   if(t>=1){
-    for(const item of Object.values(bones||{}))item.bone.quaternion.copy(item.rest);
+    for(const item of Object.values(bones||{})){
+      item.bone.quaternion.copy(item.rest);
+      if(item.restPosition)item.bone.position.copy(item.restPosition);
+    }
     if(model && modelRest)model.quaternion.copy(modelRest);
     if(sword && swordRest)sword.quaternion.copy(swordRest);
     avatar.userData.ichigoSwingStart=undefined;
@@ -5538,6 +5570,8 @@ window.addEventListener('keydown',e=>{
   )return;
 
   e.preventDefault();
+  // 공격 키 입력 즉시 팔 검술 시작. 서버의 투사체 메시와 독립 실행.
+  if(!magicPressed && myAvatar?.userData?.animal==='ichigo')beginIchigoSwordSwing(myAvatar);
   magicPressed=true;
 });
 
