@@ -502,6 +502,88 @@ mountAdmin(app, {
 mountSendbeeGiftImport(app, pvpPool);
 
 // ========================================
+// 관전 모드 아래 잔여 기프티콘 알림바
+// - 노출 설정은 PostgreSQL에 영구 저장
+// - 재고 숫자는 유효기간이 남은 미지급 쿠폰만 집계
+// - 관리자 변경은 기존 Railway 쿠폰 관리자 키로 보호
+// ========================================
+if (pvpPool) {
+  await pvpPool.query(`
+    CREATE TABLE IF NOT EXISTS jmc_gift_banner_settings (
+      singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+      visible BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pvpPool.query(`
+    INSERT INTO jmc_gift_banner_settings(singleton, visible)
+    VALUES (TRUE, FALSE)
+    ON CONFLICT (singleton) DO NOTHING
+  `);
+}
+function requireGiftBannerAdmin(req, res, next) {
+  const secret = process.env.JMC_GIFT_IMPORT_KEY || '';
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!secret || secret.length < 24 || !token) {
+    return res.status(401).json({error:'기프티콘 관리자 인증 실패'});
+  }
+  const expected = crypto.createHash('sha256').update(secret).digest();
+  const actual = crypto.createHash('sha256').update(token).digest();
+  if (!crypto.timingSafeEqual(expected, actual)) {
+    return res.status(401).json({error:'기프티콘 관리자 인증 실패'});
+  }
+  next();
+}
+app.get('/api/gifts/public-stock', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    if (!pvpPool) return res.json({visible:false, remaining:0});
+    const settings = await pvpPool.query(
+      'SELECT visible FROM jmc_gift_banner_settings WHERE singleton=TRUE'
+    );
+    const visible = settings.rows[0]?.visible === true;
+    if (!visible) return res.json({visible:false, remaining:0});
+    const stock = await pvpPool.query(`
+      SELECT COUNT(*)::INT AS remaining
+      FROM jmc_gift_coupons
+      WHERE status='unused'
+        AND (expires_at IS NULL OR expires_at >= CURRENT_DATE)
+    `);
+    return res.json({visible:true, remaining:stock.rows[0]?.remaining ?? 0});
+  } catch (error) {
+    console.warn('[JMC] 기프티콘 잔여량 조회 실패:', error.message);
+    return res.status(503).json({visible:false, remaining:0});
+  }
+});
+app.get('/api/admin/gift-banner/visibility', requireGiftBannerAdmin, async (_req,res) => {
+  res.set('Cache-Control','no-store');
+  try {
+    if (!pvpPool) return res.status(503).json({error:'PostgreSQL 연결 없음'});
+    const result = await pvpPool.query(
+      'SELECT visible FROM jmc_gift_banner_settings WHERE singleton=TRUE'
+    );
+    return res.json({ok:true, visible:result.rows[0]?.visible===true});
+  } catch(error) { return res.status(500).json({error:'설정 조회 실패'}); }
+});
+app.post('/api/admin/gift-banner/visibility', requireGiftBannerAdmin, async (req,res) => {
+  res.set('Cache-Control','no-store');
+  if (typeof req.body?.visible !== 'boolean') {
+    return res.status(400).json({error:'visible 값은 true 또는 false여야 합니다.'});
+  }
+  try {
+    if (!pvpPool) return res.status(503).json({error:'PostgreSQL 연결 없음'});
+    const result=await pvpPool.query(`
+      INSERT INTO jmc_gift_banner_settings(singleton, visible, updated_at)
+      VALUES (TRUE, $1, NOW())
+      ON CONFLICT(singleton) DO UPDATE
+        SET visible=EXCLUDED.visible, updated_at=NOW()
+      RETURNING visible
+    `,[req.body.visible]);
+    return res.json({ok:true, visible:result.rows[0].visible});
+  } catch(error) { return res.status(500).json({error:'설정 저장 실패'}); }
+});
+
+// ========================================
 // 고래 보스 꼬리 광역공격
 // 10초 주기 / 피해 40 / 점프 회피
 // ========================================
