@@ -5377,6 +5377,9 @@ function spawnRemoteMagic(m){
   );
 
   aura.rotation.y = Math.PI / 2;
+  // 기본 동물 얼굴탄을 가리던 회전 테두리만 숨김.
+  // 이치고/마인부우 공격 및 서버 판정은 변경하지 않음.
+  aura.visible = false;
 
   projectile.add(core,aura,frontLogo,backLogo);
   projectile.position.set(x,y+1.15,z);
