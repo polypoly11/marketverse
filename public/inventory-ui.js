@@ -184,53 +184,59 @@
     }
 
     function isMobile() {
-      return window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+      return window.matchMedia('(max-width:980px)').matches;
     }
 
-    // PC: HP 아래, 모바일: 게임 화면 왼쪽 상단. 숨겨진 HP는 기준으로 사용하지 않는다.
+    // PC는 보이는 HP 아래에, 모바일은 게임 화면 왼쪽 상단에 배치한다.
+    // 좌표 소유자는 이 함수 한 곳으로 제한한다.
     function alignInventoryToHp() {
       const mobile = isMobile();
       const hp = $('jmc-hp-hud');
       const scene = $('scene');
       const hpRect = hp?.getBoundingClientRect();
       const sceneRect = scene?.getBoundingClientRect();
-      const hpVisible = !!(hpRect && hpRect.width > 0 && hpRect.height > 0 &&
+      const hpVisible = !!(hp && hpRect && hpRect.width > 0 && hpRect.height > 0 &&
         getComputedStyle(hp).display !== 'none' &&
         getComputedStyle(hp).visibility !== 'hidden');
       const buttonHeight = mobile ? 42 : 72;
       const width = mobile ? 52 : (hpVisible ? hpRect.width : 62);
       const gap = mobile ? 4 : 8;
-
       let left, top;
+
       if (mobile) {
-        // HP를 숨긴 모바일에서도 ITEM을 표시한다.
-        // 조이스틱의 화면 변화에 영향을 덜 받도록 장면 기준으로 고정한다.
-        left = Math.max(8, (sceneRect?.left ?? 0) + 8);
-        top = Math.max(8, (sceneRect?.top ?? 0) + 8);
+        left = (sceneRect?.left ?? 0) + 8;
+        top = (sceneRect?.top ?? 0) + 8;
       } else if (hpVisible) {
         left = hpRect.left;
         top = hpRect.bottom + gap;
       } else {
-        // PC에서 HP의 크기가 0이면 (0,0)을 사용하지 않고 게임 영역을 기준으로 한다.
-        left = Math.max(8, (sceneRect?.left ?? 0) + 12);
-        top = Math.max(8, (sceneRect?.top ?? 0) + 12);
+        // 숨겨진 HP의 (0, 0, 0, 0) 좌표를 재사용하면 버튼이 화면 밖으로 이동한다.
+        left = (sceneRect?.left ?? 0) + 12;
+        top = (sceneRect?.top ?? 0) + 12;
       }
 
       left = Math.max(8, Math.min(Math.round(left), Math.max(8, window.innerWidth - width - 8)));
       top = Math.max(8, Math.min(Math.round(top), Math.max(8, window.innerHeight - buttonHeight - 8)));
 
-      // 이전 모바일 보정 스크립트가 남긴 important 좌표도 덮어쓴다.
-      toggle.style.setProperty('position', 'fixed', 'important');
-      toggle.style.setProperty('left', `${left}px`, 'important');
-      toggle.style.setProperty('top', `${top}px`, 'important');
-      toggle.style.setProperty('width', `${width}px`, 'important');
-      toggle.style.setProperty('height', `${buttonHeight}px`, 'important');
-      toggle.style.setProperty('min-height', `${buttonHeight}px`, 'important');
-      toggle.style.setProperty('padding', mobile ? '3px 2px' : '5px 2px', 'important');
-      toggle.style.setProperty('display', 'block', 'important');
-      toggle.style.setProperty('visibility', 'visible', 'important');
-      toggle.style.setProperty('opacity', '1', 'important');
-      toggle.style.setProperty('z-index', '9998', 'important');
+      // 다른 오래된 HUD 스크립트가 남긴 !important 위치도 정상 값으로 재설정.
+      // 변동 없는 프레임에는 DOM 스타일을 다시 쓰지 않아 깜빡임을 억제한다.
+      function setStyle(key,value) {
+        if (toggle.style.getPropertyValue(key) !== value ||
+            toggle.style.getPropertyPriority(key) !== 'important') {
+          toggle.style.setProperty(key,value,'important');
+        }
+      }
+      setStyle('position','fixed');
+      setStyle('left',`${left}px`);
+      setStyle('top',`${top}px`);
+      setStyle('width',`${width}px`);
+      setStyle('height',`${buttonHeight}px`);
+      setStyle('min-height',`${buttonHeight}px`);
+      setStyle('padding',mobile ? '3px 2px' : '5px 2px');
+      setStyle('display','block');
+      setStyle('visibility','visible');
+      setStyle('opacity','1');
+      setStyle('z-index','9998');
 
       if (mobile) {
         const viewport = window.visualViewport;
