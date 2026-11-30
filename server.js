@@ -631,6 +631,77 @@ app.post('/api/admin/sendbee-gifts/reset-unused', requireGiftBannerAdmin, async 
 });
 
 // ========================================
+// 지급 완료된 *테스트* 쿠폰 선택 초기화
+// - 전체 일괄 삭제 금지: 관리자가 ID를 직접 선택
+// - 이미 지급된 실제 쿠폰을 삭제하면 수령자 조회가 깨질 수 있으므로
+//   운영환경에서는 반드시 테스트 쿠폰만 선택
+// ========================================
+app.get('/api/admin/sendbee-gifts/assigned-list', requireGiftBannerAdmin, async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!pvpPool) return res.status(503).json({error:'PostgreSQL 연결 없음'});
+  try {
+    const [counts, items] = await Promise.all([
+      pvpPool.query(`SELECT COUNT(*)::INT AS total FROM jmc_gift_coupons WHERE status='assigned'`),
+      pvpPool.query(`
+        SELECT id, brand, title, RIGHT(coupon_code, 4) AS last_four,
+               assigned_at, created_at
+        FROM jmc_gift_coupons
+        WHERE status='assigned'
+        ORDER BY assigned_at DESC NULLS LAST, created_at DESC, id DESC
+        LIMIT 200
+      `)
+    ]);
+    return res.json({ok:true,total:counts.rows[0]?.total ?? 0, coupons:items.rows});
+  } catch(error) {
+    console.error('[JMC] 지급 쿠폰 목록 조회 실패:',error);
+    return res.status(500).json({error:'지급 쿠폰 목록 조회 실패'});
+  }
+});
+
+app.post('/api/admin/sendbee-gifts/reset-assigned-selected', requireGiftBannerAdmin, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ids = req.body?.ids;
+  if (req.body?.confirmation !== '테스트 지급 쿠폰 삭제' ||
+      !Array.isArray(ids) || ids.length < 1 || ids.length > 100 ||
+      ids.some(id => typeof id !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) ||
+      new Set(ids).size !== ids.length) {
+    return res.status(400).json({error:'삭제 대상 쿠폰 ID와 확인 문구를 점검하세요.'});
+  }
+  if (!pvpPool) return res.status(503).json({error:'PostgreSQL 연결 없음'});
+  let db;
+  try {
+    db = await pvpPool.connect();
+    await db.query('BEGIN');
+    // 센드비 등록 및 기존 미지급 초기화와 동일한 트랜잭션 잠금
+    await db.query('SELECT pg_advisory_xact_lock($1)', [772123]);
+    const existing = await db.query(`
+      SELECT id FROM jmc_gift_coupons
+      WHERE id = ANY($1::uuid[]) AND status='assigned'
+      FOR UPDATE
+    `, [ids]);
+    if (existing.rowCount !== ids.length) {
+      await db.query('ROLLBACK');
+      return res.status(409).json({error:'선택한 쿠폰의 상태가 변경됐습니다. 목록을 새로고침하세요.'});
+    }
+    const deleted = await db.query(`
+      DELETE FROM jmc_gift_coupons
+      WHERE id = ANY($1::uuid[]) AND status='assigned'
+      RETURNING id
+    `, [ids]);
+    await db.query('COMMIT');
+    console.warn('[JMC] 관리자가 지급 완료 테스트 쿠폰을 선택 삭제:',deleted.rowCount);
+    return res.json({ok:true,deleted:deleted.rowCount});
+  } catch(error) {
+    if (db) await db.query('ROLLBACK').catch(()=>{});
+    console.error('[JMC] 지급 테스트 쿠폰 선택 삭제 실패:',error);
+    return res.status(500).json({error:'삭제 실패. 연결된 보상 데이터나 서버 로그를 확인하세요.'});
+  } finally {
+    if (db) db.release();
+  }
+});
+
+// ========================================
 // 고래 보스 꼬리 광역공격
 // 10초 주기 / 피해 40 / 점프 회피
 // ========================================
