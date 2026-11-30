@@ -1163,6 +1163,34 @@ html body.jmc-compact-header #jmc-header-help {
   #jmc-notice-list .jmc-notice-entry time{display:block;color:#e9ca8c;font-size:11px;font-weight:700;margin-bottom:5px;}
   #jmc-notice-list .jmc-notice-entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 !important;color:#e6eef8 !important;font-size:13px !important;line-height:1.85 !important;}
 </style>
+
+<!-- 모바일 3단계 채팅: 항상 보이는 실제 스크롤 위치 표시 -->
+<style id="jmc-mobile-chat-scroll-indicator-style">
+@media (max-width:980px), (pointer:coarse) {
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) #messages {
+    padding-right:24px !important;
+    scrollbar-width:thin;
+    scrollbar-color:#e4c588 rgba(176,201,223,.19);
+    scrollbar-gutter:stable;
+  }
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) #messages::-webkit-scrollbar {width:7px;display:block;}
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) #messages::-webkit-scrollbar-track {background:rgba(176,201,223,.19);border-radius:8px;}
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) #messages::-webkit-scrollbar-thumb {background:#e4c588;border-radius:8px;}
+  /* iOS는 기본 스크롤바를 자동으로 숨기므로 별도 위치 표시기를 사용한다. */
+  #jmc-mobile-chat-scroll-track {
+    position:absolute;right:14px;width:6px;border-radius:6px;
+    background:rgba(176,201,223,.23);z-index:3;pointer-events:none;
+    display:none;overflow:hidden;
+  }
+  #jmc-mobile-chat-scroll-thumb {
+    position:absolute;top:0;left:0;width:100%;height:20px;
+    border-radius:6px;background:#e4c588;
+    box-shadow:0 0 6px rgba(228,197,136,.28);
+    will-change:transform;
+  }
+}
+</style>
+
 </head>
 
 <body>
@@ -5162,6 +5190,90 @@ transform: translate(-50%, -50%) !important;
   }
 }
 </style>
+
+
+<!-- 모바일 큰 채팅창: 메시지 길이에 따른 고정 스크롤 표시기 -->
+<script id="jmc-mobile-chat-scroll-indicator">
+(function () {
+  function init() {
+    const scene = document.getElementById('scene');
+    if (!scene) return;
+    let panel = null;
+    let messages = null;
+    let track = null;
+    let thumb = null;
+    let childObserver = null;
+    let resizeObserver = null;
+    let pending = false;
+    const mobileQuery = window.matchMedia('(max-width:980px), (pointer:coarse)');
+
+    function update() {
+      pending = false;
+      if (!panel || !messages || !track || !thumb) return;
+      const expanded = mobileQuery.matches &&
+        panel.classList.contains('jmc-chat-stage-2') &&
+        !panel.classList.contains('jmc-chat-typing');
+      if (!expanded) { track.style.display = 'none'; return; }
+      const overflow = messages.scrollHeight - messages.clientHeight;
+      if (overflow <= 3 || messages.clientHeight <= 0) {
+        track.style.display = 'none';
+        return;
+      }
+      const outer = panel.getBoundingClientRect();
+      const inner = messages.getBoundingClientRect();
+      if (!outer.height || !inner.height) { track.style.display = 'none'; return; }
+      const trackHeight = Math.max(16, Math.round(inner.height - 10));
+      const thumbHeight = Math.max(24, Math.min(trackHeight, Math.round(trackHeight * messages.clientHeight / messages.scrollHeight)));
+      const maxTravel = Math.max(0, trackHeight - thumbHeight);
+      const ratio = Math.max(0, Math.min(1, messages.scrollTop / overflow));
+      track.style.top = `${Math.round(inner.top - outer.top + 5)}px`;
+      track.style.height = `${trackHeight}px`;
+      track.style.display = 'block';
+      thumb.style.height = `${thumbHeight}px`;
+      thumb.style.transform = `translateY(${Math.round(maxTravel * ratio)}px)`;
+    }
+    function schedule() {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(update);
+    }
+    function attach() {
+      if (panel && panel.isConnected) return;
+      const found = scene.querySelector(':scope > .jmc-scene-chat');
+      if (!found) return;
+      const msg = found.querySelector('#messages');
+      if (!msg) return;
+      panel = found;
+      messages = msg;
+      track = document.createElement('div');
+      thumb = document.createElement('div');
+      track.id = 'jmc-mobile-chat-scroll-track';
+      thumb.id = 'jmc-mobile-chat-scroll-thumb';
+      track.setAttribute('aria-hidden','true');
+      track.appendChild(thumb);
+      panel.appendChild(track);
+      messages.addEventListener('scroll',schedule,{passive:true});
+      new MutationObserver(schedule).observe(panel,{attributes:true,attributeFilter:['class']});
+      childObserver = new MutationObserver(schedule);
+      childObserver.observe(messages,{childList:true,subtree:true,characterData:true});
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(schedule);
+        resizeObserver.observe(panel);
+        resizeObserver.observe(messages);
+      }
+      schedule();
+    }
+    attach();
+    new MutationObserver(attach).observe(scene,{childList:true});
+    window.addEventListener('resize',schedule,{passive:true});
+    window.visualViewport?.addEventListener('resize',schedule,{passive:true});
+    mobileQuery.addEventListener?.('change',schedule);
+    window.addEventListener('load',function(){attach();schedule();});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
 
 </body>
 
