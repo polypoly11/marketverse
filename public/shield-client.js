@@ -5,10 +5,9 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   const shields=new Map();
   const ui=document.createElement('div');
   ui.id='jmc-shield-controls';
-  // 미사일 충전칸 바로 오른쪽에 배치한다.
-  // 화면 상단/기프티콘 알림 영역에 고정하지 않는다.
+  // 미사일 충전칸 바로 아래 배치한다. PC·모바일 동일한 수직 스택.
   ui.style.cssText=`position:fixed;left:0;top:0;z-index:9998;display:none;
-    flex-direction:column;align-items:stretch;gap:5px;width:70px;pointer-events:auto`;
+    flex-direction:column;align-items:stretch;gap:0;pointer-events:auto`;
   ui.innerHTML=`<button type="button" id="jmc-shield-use" style="background:rgba(10,41,57,.96);color:#baf5ff;
     border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer">🛡 실드 0/3 (F)</button>
     <button type="button" id="jmc-shield-pickup" hidden style="background:rgba(10,41,57,.96);color:#fff;
@@ -16,20 +15,22 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
     <span id="jmc-shield-timer" style="color:#a9f0ff;font:700 11px Arial"></span>`;
   document.body.appendChild(ui);
   const useButton=ui.querySelector('#jmc-shield-use');
-  // 미사일 충전 표시와 비슷한 크기의 카드로 표시한다.
+  // 미사일 표시와 외곽 크기를 동일하게 맞춘다.
   const shieldStyle=document.createElement('style');
   shieldStyle.textContent=`
     #jmc-shield-controls #jmc-shield-use {
-      width:70px;min-height:64px;box-sizing:border-box;
-      padding:6px 3px!important;white-space:pre-line;
+      width:100%;height:100%;min-height:0;box-sizing:border-box;
+      padding:4px 2px!important;white-space:pre-line;
       font:700 12px/1.35 Arial,sans-serif;
       box-shadow:0 5px 18px rgba(0,0,0,.28);
     }
     #jmc-shield-controls #jmc-shield-pickup {
-      width:70px;box-sizing:border-box;padding:7px 3px!important;
+      position:absolute;left:calc(100% + 6px);top:0;
+      width:88px;box-sizing:border-box;padding:7px 3px!important;
       font:700 11px/1.35 Arial,sans-serif;
     }
     #jmc-shield-controls #jmc-shield-timer {
+      position:absolute;top:calc(100% + 2px);left:0;width:100%;
       text-align:center;white-space:nowrap;
       font:700 10px Arial,sans-serif;
     }
@@ -107,22 +108,48 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
     if(e.code==='KeyG' && nearestDrop){e.preventDefault();pickup();}
   });
   function update(now) {
-    // 미사일 재고 표시의 실제 화면 좌표를 따라간다.
-    // PC/모바일 모두 재고칸이 이동하더라도 실드는 항상 오른쪽에 붙는다.
+    // HP -> ITEM -> 미사일 -> 실드 순서로 정렬.
+    // HP만 줄이면 기존 ITEM/미사일 위치 계산은 자동으로 따라간다.
+    const mobile=window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+    const hp=document.getElementById('jmc-hp-hud');
+    if (hp) {
+      const desired=mobile?'84px':'155px';
+      if (hp.style.getPropertyValue('height')!==desired ||
+          hp.style.getPropertyPriority('height')!=='important') {
+        hp.style.setProperty('height',desired,'important');
+        hp.style.setProperty('min-height','0px','important');
+        hp.style.setProperty('max-height',desired,'important');
+        hp.style.setProperty('gap',mobile?'2px':'5px','important');
+        hp.style.setProperty('padding',mobile?'5px 3px':'7px 4px','important');
+      }
+    }
     const missileIndicator=document.getElementById('jmc-missile-inventory');
     const chat=sceneEl.querySelector('.jmc-scene-chat');
     const chatExpanded=!!(chat && !chat.classList.contains('jmc-chat-collapsed'));
-    if (!missileIndicator || !missileIndicator.getClientRects().length || chatExpanded) {
+    const gameRect=sceneEl.getBoundingClientRect();
+    if (!missileIndicator || !missileIndicator.getClientRects().length ||
+        getComputedStyle(missileIndicator).visibility==='hidden' || chatExpanded) {
       ui.style.display='none';
     } else {
       const r=missileIndicator.getBoundingClientRect();
-      const left=Math.round(Math.min(
-        Math.max(4,r.right+8),window.innerWidth-74
-      ));
-      const top=Math.round(Math.max(4,Math.min(r.top,window.innerHeight-75)));
-      if (ui.style.left!==`${left}px`) ui.style.left=`${left}px`;
-      if (ui.style.top!==`${top}px`) ui.style.top=`${top}px`;
-      if (ui.style.display!=='flex') ui.style.display='flex';
+      const gap=6;
+      const width=Math.round(r.width);
+      const height=Math.round(r.height);
+      const left=Math.round(r.left);
+      const top=Math.round(r.bottom+gap);
+      // 게임 화면 또는 브라우저 바깥에서는 컨트롤을 감춘다.
+      const visible=width>0 && height>0 &&
+        gameRect.bottom>0 && gameRect.top<window.innerHeight &&
+        top+height<=Math.min(window.innerHeight,gameRect.bottom)+1;
+      if (!visible) {
+        ui.style.display='none';
+      } else {
+        if(ui.style.left!==`${left}px`)ui.style.left=`${left}px`;
+        if(ui.style.top!==`${top}px`)ui.style.top=`${top}px`;
+        if(ui.style.width!==`${width}px`)ui.style.width=`${width}px`;
+        if(ui.style.height!==`${height}px`)ui.style.height=`${height}px`;
+        if(ui.style.display!=='flex')ui.style.display='flex';
+      }
     }
     const me=getAvatar();
     nearestDrop=null;
