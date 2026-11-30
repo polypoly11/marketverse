@@ -5098,6 +5098,113 @@ transform: translate(-50%, -50%) !important;
   window.addEventListener('load', hideLegacyRenameButton, {once:true});
 })();
 </script>
+  
+<!-- 모바일 HP 숨김 및 아이템 HUD 상단 정렬 -->
+<style id="jmc-mobile-compact-hud">
+@media (max-width:980px), (pointer:coarse) {
+
+  /* 모바일 HP 표시만 숨김 */
+  html body #jmc-hp-hud,
+  html body #scene #jmc-hp-hud {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  /* ITEM 기존 디자인 유지 */
+  html body #jmc-inventory-toggle {
+    position: fixed !important;
+  }
+}
+</style>
+
+<script id="jmc-mobile-compact-hud-position">
+(function () {
+  'use strict';
+
+  const isMobile = () =>
+    window.matchMedia(
+      '(max-width:980px), (pointer:coarse)'
+    ).matches;
+
+  let scheduled = false;
+
+  function alignHud() {
+    scheduled = false;
+
+    const item = document.getElementById(
+      'jmc-inventory-toggle'
+    );
+
+    const scene = document.getElementById('scene');
+
+    if (!item || !scene) return;
+
+    if (!isMobile()) {
+      // PC에서는 기존 ITEM 위치 계산으로 복귀
+      item.style.removeProperty('top');
+      item.style.removeProperty('left');
+      return;
+    }
+
+    const rect = scene.getBoundingClientRect();
+
+    // 게임 화면의 왼쪽 상단을 기준으로 배치
+    const left = Math.max(8, rect.left + 8);
+    const top = Math.max(8, rect.top + 8);
+
+    item.style.setProperty(
+      'left',
+      `${Math.round(left)}px`,
+      'important'
+    );
+
+    item.style.setProperty(
+      'top',
+      `${Math.round(top)}px`,
+      'important'
+    );
+  }
+
+  function schedule() {
+    if (scheduled) return;
+
+    scheduled = true;
+    requestAnimationFrame(alignHud);
+  }
+
+  window.addEventListener('resize', schedule);
+  window.addEventListener('scroll', schedule, {
+    passive: true
+  });
+  window.addEventListener(
+    'orientationchange',
+    schedule
+  );
+  window.visualViewport?.addEventListener(
+    'resize',
+    schedule
+  );
+
+  const observer = new MutationObserver(schedule);
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener(
+      'DOMContentLoaded',
+      schedule,
+      {once: true}
+    );
+  }
+
+  schedule();
+})();
+</script>
+
 </body>
 
 
