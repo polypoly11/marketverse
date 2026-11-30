@@ -811,6 +811,17 @@
           <p class="gift-note">관리자 Google 로그인과 별개로, Railway의 JMC_GIFT_IMPORT_KEY를 입력해야 합니다. 키는 현재 화면의 메모리에서만 사용하고 브라우저에 저장하지 않습니다.</p>
           <label class="gift-field" for="gift-import-key">Railway 기프티콘 관리자 키</label>
           <input type="password" id="gift-import-key" autocomplete="off" placeholder="JMC_GIFT_IMPORT_KEY 입력">
+          <div class="switch-row" style="margin-top:16px">
+            <div>
+              <strong>🎁 관전모드 아래 잔여 기프티콘 알림바</strong>
+              <small>노출 시 이용자에게 미지급·유효기간 내 쿠폰의 잔여 수량이 표시됩니다. 설정은 서버 재시작 후에도 유지됩니다.</small>
+            </div>
+            <div class="actions" style="flex-wrap:wrap;justify-content:flex-end">
+              <button type="button" class="button secondary mini" id="gift-banner-refresh">상태 확인</button>
+              <button type="button" class="button secondary mini" id="gift-banner-toggle" disabled>상태 확인 필요</button>
+            </div>
+          </div>
+          <p class="gift-note" id="gift-banner-status" role="status">관리자 키를 입력하고 상태 확인을 눌러 주세요.</p>
           <div class="gift-upload-grid" style="margin-top:15px">
             <div>
               <label class="gift-field" for="gift-xlsx">쿠폰번호 엑셀 (.xlsx)</label>
@@ -990,6 +1001,46 @@ function showLogin() {
         button.disabled = false;
       }
     }
+
+    // 관전모드 아래 쿠폰 알림바 노출/비노출 설정
+    let giftBannerVisible = null;
+    async function refreshGiftBannerVisibility() {
+      const button=$('gift-banner-refresh');
+      button.disabled=true;
+      try {
+        const result=await giftFetch('/api/admin/gift-banner/visibility');
+        giftBannerVisible=result.visible===true;
+        $('gift-banner-toggle').disabled=false;
+        $('gift-banner-toggle').textContent=giftBannerVisible?'현재 노출 중 · 비노출로 변경':'현재 비노출 · 노출로 변경';
+        $('gift-banner-status').textContent=giftBannerVisible?'현재 모든 이용자에게 잔여 기프티콘 알림바가 표시됩니다.':'현재 알림바가 숨겨져 있습니다.';
+      }catch(error){
+        giftBannerVisible=null;
+        $('gift-banner-toggle').disabled=true;
+        $('gift-banner-toggle').textContent='상태 확인 필요';
+        $('gift-banner-status').textContent=error.message;
+        toast(error.message,true);
+      }finally{button.disabled=false;}
+    }
+    $('gift-banner-refresh').onclick=refreshGiftBannerVisibility;
+    $('gift-banner-toggle').onclick=async()=>{
+      if(giftBannerVisible===null)return;
+      const button=$('gift-banner-toggle');
+      button.disabled=true;
+      try{
+        const result=await giftFetch('/api/admin/gift-banner/visibility',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({visible:!giftBannerVisible})
+        });
+        giftBannerVisible=result.visible===true;
+        $('gift-banner-toggle').textContent=giftBannerVisible?'현재 노출 중 · 비노출로 변경':'현재 비노출 · 노출로 변경';
+        $('gift-banner-status').textContent=giftBannerVisible?'잔여 기프티콘 알림바 노출 설정을 저장했습니다.':'잔여 기프티콘 알림바 비노출 설정을 저장했습니다.';
+        toast('기프티콘 알림바 설정이 저장됐습니다.');
+      }catch(error){
+        $('gift-banner-status').textContent=error.message;
+        toast(error.message,true);
+      }finally{button.disabled=giftBannerVisible===null;}
+    };
 
     $('gift-stock-refresh').onclick = refreshGiftStock;
     $('gift-import-submit').onclick = async () => {
