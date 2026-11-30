@@ -421,8 +421,11 @@ export function installMissileClient({
       if (indicator.style.display !== 'none') indicator.style.display = 'none';
       return;
     }
+    // 모바일 재고 HUD는 index.html의 단일 ITEM-앵커 배치 스크립트가 관리한다.
+    // 두 위치 관리자 간 충돌로 발생하는 위치 튐과 깜빡임을 방지한다.
+    if (window.matchMedia('(max-width:980px), (pointer:coarse)').matches) return;
     const r = item.getBoundingClientRect();
-    const mobile = window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+    const mobile = false;
     const newPosition = mobile ? 'absolute' : 'fixed';
     const left = Math.round(r.left + (mobile ? window.scrollX : 0));
     const top = Math.round(r.bottom + 6 + (mobile ? window.scrollY : 0));
@@ -551,107 +554,52 @@ export function installMissileClient({
   }
 
   // ========================================
-  // 모바일 미사일 버튼
+  // 모바일 미사일 버튼 — A/SPACE 조작키와 함께 고정
+  // 외부 fixed/absolute 좌표 갱신 없이 동일한 레이아웃 사용.
+  // PC 미사일 UI 및 발사 이벤트 로직은 변경하지 않는다.
   // ========================================
 
   const mobileButton = document.createElement('button');
-
   mobileButton.type = 'button';
+  mobileButton.id = 'jmc-mobile-missile-fire';
   mobileButton.textContent = '🚀';
-
-  mobileButton.setAttribute(
-    'aria-label',
-    '유도 미사일 조준 및 발사'
-  );
+  mobileButton.setAttribute('aria-label', '유도 미사일 조준 및 발사');
 
   mobileButton.style.cssText = `
-    position:absolute;
-    z-index:45;
+    position:relative;
+    flex:0 0 48px;
     width:48px;
     height:48px;
+    min-width:48px;
+    min-height:48px;
+    box-sizing:border-box;
     padding:0;
+    margin:0 auto 4px;
     background:rgba(134,47,61,.96);
     color:#fff;
     border:1px solid #ffe1a2;
     border-radius:12px;
     box-shadow:0 4px 14px rgba(0,0,0,.35);
     font:700 22px Arial,sans-serif;
-    display:none;
+    display:flex;
     align-items:center;
     justify-content:center;
     touch-action:none;
     user-select:none;
+    -webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;
     cursor:pointer;
-    -webkit-tap-highlight-color: transparent;
   `;
 
-  // 다른 조작키와 동일한 #scene 안에 위치시켜 모바일 WebGL 합성 잔상을 방지.
-  sceneEl.appendChild(mobileButton);
-
-  const mobileMedia = window.matchMedia(
-    '(max-width:980px), (pointer:coarse)'
-  );
-
-  // 미사일 버튼 위치는 #scene 내부 좌표로 계산한다.
-  // 고정(fixed) 레이어의 300ms 반복 이동을 제거해 잔상을 방지한다.
-  let mobilePositionRaf = 0;
-  function positionMobileButton() {
-    const bar = document.getElementById('mobile-actions');
-    if (!mobileMedia.matches || !bar || !bar.getClientRects().length ||
-        !sceneEl.getClientRects().length) {
-      if (mobileButton.style.display !== 'none') mobileButton.style.display = 'none';
-      return;
-    }
-    const r = bar.getBoundingClientRect();
-    const sceneRect = sceneEl.getBoundingClientRect();
-    if (!r.width || !r.height || !sceneRect.width) {
-      if (mobileButton.style.display !== 'none') mobileButton.style.display = 'none';
-      return;
-    }
-    const size = 48;
-    const gap = 12;
-    let x = Math.max(8, Math.min(
-      sceneRect.width - size - 8,
-      r.left - sceneRect.left + (r.width - size) / 2
-    ));
-    let y = r.top - sceneRect.top - size - gap;
-    if (y < 8) {
-      x = Math.max(8, r.left - sceneRect.left - size - gap);
-      y = Math.max(8, r.top - sceneRect.top + (r.height - size) / 2);
-    }
-    const left = `${Math.round(x)}px`;
-    const top = `${Math.round(y)}px`;
-    if (mobileButton.style.left !== left) mobileButton.style.left = left;
-    if (mobileButton.style.top !== top) mobileButton.style.top = top;
-    if (mobileButton.style.display !== 'flex') mobileButton.style.display = 'flex';
-  }
-  function scheduleMobileButtonPosition() {
-    if (mobilePositionRaf) return;
-    mobilePositionRaf = requestAnimationFrame(() => {
-      mobilePositionRaf = 0;
-      positionMobileButton();
-    });
-  }
-  positionMobileButton();
-  window.addEventListener('resize', scheduleMobileButtonPosition, {passive:true});
-  window.addEventListener('orientationchange', scheduleMobileButtonPosition);
-  if (mobileMedia.addEventListener) {
-    mobileMedia.addEventListener('change', scheduleMobileButtonPosition);
-  }
-  if (window.ResizeObserver) {
-    const mobileResizeObserver = new ResizeObserver(scheduleMobileButtonPosition);
-    mobileResizeObserver.observe(sceneEl);
-    const mobileBar = document.getElementById('mobile-actions');
-    if (mobileBar) mobileResizeObserver.observe(mobileBar);
-  }
-  // 채팅 패널의 확장·축소 시 mobile-actions 위치가 변하므로 재계산.
-  if (window.MutationObserver) {
-    const mobileLayoutObserver = new MutationObserver(scheduleMobileButtonPosition);
-    mobileLayoutObserver.observe(sceneEl, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['class', 'hidden']
-    });
+  // 버튼은 단 한 번만 삽입. 조작키 컨테이너의 표시/숨김을 함께 따른다.
+  const mobileActionBar = document.getElementById('mobile-actions');
+  if (mobileActionBar) {
+    mobileActionBar.insertBefore(mobileButton, mobileActionBar.firstChild);
+  } else {
+    // 모바일 UI가 없는 화면에서도 이벤트 등록이 오류 없이 작동하도록 유지
+    mobileButton.style.display = 'none';
+    sceneEl.appendChild(mobileButton);
+    console.warn('[MISSILE] #mobile-actions를 찾지 못해 모바일 발사 버튼을 숨겼습니다.');
   }
 
   // ========================================
