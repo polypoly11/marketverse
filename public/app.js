@@ -1513,10 +1513,15 @@ function saveProfile(){
   try{
     sessionStorage.removeItem('jmc-reentry-required');
   }catch{}
+
   sendProfile();
+
+  // 게스트 입장 또는 캐릭터 설정 저장 완료를 헤더에 알림
+  window.dispatchEvent(new Event('jmc-profile-updated'));
 }
 
 $('enter-lounge').onclick = saveProfile;
+
 
 // ========================================
 // Google 로그인 + 게스트 입장
@@ -1966,15 +1971,20 @@ jmcHeaderLogoutButton.onclick = () => {
   jmcGoogleButton.click(); // 기존 로그아웃 API·오류 처리 재사용
 };
 
+
 jmcAccountButton.onclick = () => {
   if (jmcGoogleUser) {
     jmcOpenAccountProfile(false);
     return;
   }
 
-  showProfile(true);
-  jmcGoogleButton.hidden = !jmcGoogleEnabled && !jmcGoogleUser;
+  // 최초 게스트 입장과 기존 캐릭터 설정을 구분
+  showProfile(!!profile);
+
+  jmcGoogleButton.hidden =
+    !jmcGoogleEnabled && !jmcGoogleUser;
 };
+
 
 void jmcLoadGoogleStatus();
 
