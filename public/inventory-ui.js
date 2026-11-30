@@ -1,4 +1,4 @@
-(() => {
+\(() => {
   function init() {
     if (document.getElementById('jmc-inventory-toggle')) return;
 
@@ -184,7 +184,7 @@
     }
 
     function isMobile() {
-      return window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+      return window.matchMedia('(max-width:980px)').matches;
     }
 
     // 모바일에서는 숨긴 HP의 DOM 좌표를 절대 참조하지 않는다.
@@ -221,9 +221,14 @@
       } else {
         mobileAnchor = null;
         mobileAnchorViewport = '';
-        left = rect ? rect.left : 12;
-        top = rect ? rect.bottom + gap : 220;
-        width = rect && rect.width > 0 ? rect.width : 62;
+        // PC는 HP 아래에 표시하되 숨겨진 HUD/화면 밖 좌표는 무시한다.
+        const validHp = rect && rect.width > 0 && rect.height > 0 &&
+          Number.isFinite(rect.left) && Number.isFinite(rect.bottom);
+        const rawLeft = validHp ? rect.left : 12;
+        const rawTop = validHp ? rect.bottom + gap : 220;
+        width = validHp ? rect.width : 62;
+        left = Math.max(8,Math.min(rawLeft,Math.max(8,window.innerWidth-width-8)));
+        top = Math.max(8,Math.min(rawTop,Math.max(8,window.innerHeight-buttonHeight-8)));
       }
 
       // 이미 동일한 위치면 스타일을 다시 쓰지 않는다 (깜빡임 및 layout 최소화).
@@ -233,6 +238,7 @@
           toggle.style.setProperty(prop,value,priority);
         }
       };
+      // PC에서는 이전 모바일 important 값을 포함해 위치를 확실하게 복원.
       const priority = mobile ? 'important' : '';
       set('left',`${Math.max(0,Math.round(left))}px`,priority);
       set('top',`${Math.max(0,Math.round(top))}px`,priority);
