@@ -2412,8 +2412,10 @@ npcModePanel.style.cssText=`
   right:8px;
   z-index:48;
   display:flex;
-  align-items:center;
-  justify-content:flex-end;
+  flex-direction:column;
+  align-items:flex-end;
+  justify-content:flex-start;
+  gap:6px;
   max-width:calc(100% - 16px);
   pointer-events:none;
 `;
@@ -2447,7 +2449,40 @@ npcMobileStyle.textContent=`
 `;
 document.head.appendChild(npcMobileStyle);
 npcModePanel.appendChild(npcModeButton);
+
+// 관리자 노출 설정이 켜져 있을 때만 표시되는 잔여 쿠폰 알림바
+const jmcGiftStockBar=document.createElement('div');
+jmcGiftStockBar.id='jmc-gift-stock-bar';
+jmcGiftStockBar.style.cssText=`
+  display:none;pointer-events:none;max-width:190px;
+  padding:7px 11px;border-radius:10px;
+  border:1px solid rgba(239,201,123,.7);
+  background:rgba(29,33,39,.95);color:#ffe6ae;
+  box-shadow:0 4px 14px rgba(0,0,0,.35);
+  font:700 12px/1.4 Arial,sans-serif;text-align:center;
+  white-space:nowrap;
+`;
+npcModePanel.appendChild(jmcGiftStockBar);
 sceneEl.appendChild(npcModePanel);
+
+let jmcGiftStockVisible=false;
+async function refreshJmcGiftStockBar(){
+  try {
+    const response=await fetch('/api/gifts/public-stock',{cache:'no-store'});
+    if(!response.ok)throw new Error('재고 조회 실패');
+    const info=await response.json();
+    jmcGiftStockVisible=info.visible===true;
+    const remaining=Math.max(0,Number(info.remaining)||0);
+    jmcGiftStockBar.textContent=`🎁 잔여 기프티콘 ${remaining.toLocaleString('ko-KR')}개`;
+    jmcGiftStockBar.style.display=jmcGiftStockVisible?'block':'none';
+  }catch(error){
+    // 재고를 확인할 수 없으면 잘못된 숫자를 노출하지 않는다.
+    jmcGiftStockVisible=false;
+    jmcGiftStockBar.style.display='none';
+  }
+}
+void refreshJmcGiftStockBar();
+setInterval(refreshJmcGiftStockBar,15000);
 
 function updateNpcUi() {
   const canUse=Boolean(profile) && !defeated && !reentryRequired &&
