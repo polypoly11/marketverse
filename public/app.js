@@ -213,9 +213,8 @@ function attachIchigoGLB(avatar){
   if(!body || avatar.userData.ichigoGLBRequested)return;
   avatar.userData.ichigoGLBRequested=true;
   const fallback=body.children.slice();
-  // GLB 비동기 로딩 전 임시 이치고 모델이 잠깐 보이는 현상 방지.
-  // GLB 로딩이 실패한 경우에만 기존 폴백 모델을 다시 표시한다.
-  fallback.forEach(child=>child.visible=false);
+  // 모바일 GLB 로딩 중에도 캐릭터가 사라지지 않도록 임시 모델을 표시한다.
+  // 성공적으로 모델을 추가한 직후 아래 기존 코드에서 폴백만 숨긴다.
   void loadIchigoGLB().then(gltf=>{
     if(!avatar.parent || avatar.userData.ichigoModel)return;
     if(!gltf){
@@ -5975,75 +5974,9 @@ function positionMobileHp() {
     return;
   }
 
-  if (hpHud.parentElement !== document.body) {
-    document.body.appendChild(hpHud);
-  }
-
-  const rect = sceneEl.getBoundingClientRect();
-
-  hpHud.style.setProperty(
-    'position',
-    'fixed',
-    'important'
-  );
-
-  hpHud.style.setProperty(
-    'left',
-    `${rect.left + 6}px`,
-    'important'
-  );
-
-  hpHud.style.setProperty(
-    'top',
-    `${rect.top + 6}px`,
-    'important'
-  );
-
-  hpHud.style.setProperty(
-    'width',
-    '48px',
-    'important'
-  );
-
-  hpHud.style.setProperty(
-    'height',
-    '96px',
-    'important'
-  );
-
-  hpHud.style.setProperty(
-    'min-height',
-    '96px',
-    'important'
-  );
-
-  hpHud.style.setProperty(
-    'padding',
-    '5px 3px',
-    'important'
-  );
-
-  hpHud.style.setProperty(
-    'gap',
-    '3px',
-    'important'
-  );
-
-  hpHud.style.setProperty(
-    'z-index',
-    '9997',
-    'important'
-  );
-
-  const icon = hpHud.querySelector('svg');
-
-  if (icon) {
-    icon.style.setProperty(
-      'display',
-      'none',
-      'important'
-    );
-  }
+  // 모바일 HP는 데이터 갱신용으로만 유지하며 화면에는 표시하지 않는다.
+  // 조이스틱 조작 중 HP 위치 재계산/DOM 이동을 없애 HUD 깜빡임을 방지.
+  hpHud.style.setProperty('display','none','important');
 }
 
 positionMobileHp();
@@ -6073,38 +6006,7 @@ const jmcMobileHpStyle = document.createElement('style');
 
 jmcMobileHpStyle.textContent = `
   @media (max-width:980px), (pointer:coarse) {
-    #jmc-hp-hud {
-      position:absolute !important;
-      left:6px !important;
-      top:6px !important;
-      width:62px !important;
-      height:120px !important;
-      min-height:120px !important;
-      padding:6px 4px !important;
-      gap:4px !important;
-      border-radius:11px !important;
-    }
-
-    #jmc-hp-hud svg {
-      display:none !important;
-    }
-
-    #jmc-hp-hud #jmc-hp-text {
-      display:block !important;
-      width:100% !important;
-      max-width:100% !important;
-      min-width:0 !important;
-      box-sizing:border-box !important;
-      padding:0 !important;
-      margin:0 !important;
-      font-size:8px !important;
-      font-weight:700 !important;
-      letter-spacing:-0.5px !important;
-      line-height:11px !important;
-      text-align:center !important;
-      white-space:nowrap !important;
-      flex-shrink:0 !important;
-    }
+    #jmc-hp-hud { display:none !important; }
   }
 `;
 
