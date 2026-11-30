@@ -1145,6 +1145,14 @@ html body.jmc-compact-header #jmc-header-help {
       font: 12px/1.6 Arial, sans-serif;
     }
   </style>
+
+<!-- 헤더의 중복 캐릭터 설정 버튼 숨김: app.js의 #rename 이벤트는 유지 -->
+<style id="polyverse-single-character-settings-button">
+  html body > header #rename,
+  html body.jmc-compact-header > header #rename {
+    display: none !important;
+  }
+</style>
 </head>
 
 <body>
