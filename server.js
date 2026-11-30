@@ -829,15 +829,20 @@ function updateBossTailAttack() {
     // 충격파가 발생한 순간 공중에 있으면 회피
     const dodged = jumpHeight >= 0.55;
 
+    // 실드 활성 중에는 고래 꼬리치기 역시 10초 동안 모두 방어한다.
+    // 점프 회피 성공 시에는 실드를 소모하거나 방어 판정을 변경하지 않는다.
+    const shielded = !dodged && shieldSystem.blockMissile(player);
+
     send(ws, {
       type: 'boss_tail_result',
       dodged,
-      damage: dodged ? 0 : BOSS_TAIL_DAMAGE
+      shielded,
+      damage: (dodged || shielded) ? 0 : BOSS_TAIL_DAMAGE
     });
 
-    if (dodged) continue;
+    if (dodged || shielded) continue;
 
-    // 회피 실패: HP 40 감소
+    // 회피/실드 방어 실패: HP 40 감소
     player.hp = Math.max(
       0,
       player.hp - BOSS_TAIL_DAMAGE
