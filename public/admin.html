@@ -1582,7 +1582,9 @@ $('login-form').onsubmit = async e => {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({})
+        body: JSON.stringify({
+  returnTo: '/admin'
+})
       }
     );
 
