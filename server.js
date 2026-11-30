@@ -510,7 +510,8 @@ mountAdmin(app, {
   raid,
   visitorStats,
   missileSystem,
-  googleAuth
+  googleAuth,
+  shieldSystem
 });
 
 // 센드비 PIN 쿠폰 일괄 등록 및 재고 조회 API
@@ -957,6 +958,25 @@ z: 5,
   // 재접속해도 진행 중인 변신 대기 및 NPC 상태 복원
   restoreNpcSession(p);
 
+  // 구글 계정당 실시간 게임 접속은 하나만 허용한다.
+  // 최신 접속을 유지하고 기존 PC/모바일 세션을 종료한다.
+  // 게스트는 구글 계정 식별값이 없으므로 기존 동작 유지.
+  if (p.googleSub) {
+    for (const [otherWs, otherPlayer] of clients) {
+      if (otherWs === ws || otherPlayer.googleSub !== p.googleSub) continue;
+      otherPlayer.ready = false; // 기존 세션의 전투/아이템 처리 즉시 중지
+      send(otherWs, {
+        type: 'account_session_replaced',
+        message: '같은 Google 계정이 다른 기기에서 접속해 게임 연결이 종료되었습니다.'
+      });
+      if (otherWs.readyState === WebSocket.OPEN) {
+        otherWs.close(4009, 'Account connected elsewhere');
+      } else if (otherWs.readyState === WebSocket.CONNECTING) {
+        otherWs.terminate();
+      }
+    }
+  }
+
   clients.set(ws, p);
 
   resetChatAtKoreanMidnight();
@@ -976,6 +996,8 @@ z: 5,
   // ======================================
 
   ws.on('message', raw => {
+    // 다른 기기 접속으로 종료 중인 소켓의 메시지 처리 금지.
+    if (ws.readyState !== WebSocket.OPEN) return;
 
     if (raw.length > 2048) {
       return;
