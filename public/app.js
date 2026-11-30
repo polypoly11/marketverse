@@ -236,6 +236,17 @@ function attachIchigoGLB(avatar){
       if(node.isMesh || node.isSkinnedMesh)node.frustumCulled=false;
     });
     body.add(model);
+    // 이치고 몸통의 실제 중심을 캐릭터 원점에 정렬한다.
+    // 검까지 포함한 전체 바운딩박스의 중심을 쓰면 HP바와 이름표가 치우친다.
+    // HP바/이름표 함수 및 다른 캐릭터의 위치는 수정하지 않는다.
+    const torsoBone=model.getObjectByName('spine.003');
+    if(torsoBone){
+      body.updateMatrixWorld(true);
+      const torsoWorld=torsoBone.getWorldPosition(new THREE.Vector3());
+      const torsoLocal=body.worldToLocal(torsoWorld);
+      model.position.x-=torsoLocal.x;
+      model.updateMatrixWorld(true);
+    }
     fallback.forEach(child=>child.visible=false);
     avatar.userData.ichigoModel=model;
     // 원본 GLB 정면 방향을 저장해 참격 중 몸 전체 회전 후에도 복원한다.
@@ -271,7 +282,11 @@ function attachIchigoGLB(avatar){
     const purchasedSword=model.getObjectByName('Cube.023');
     if(swordHand && purchasedSword && purchasedSword.isMesh){
       model.updateMatrixWorld(true);
-      swordHand.attach(purchasedSword); // 위치 보존 + 오른손 동작 상속
+      swordHand.attach(purchasedSword); // 오른손의 자식으로 연결
+      // 원본 검은 손에서 떨어진 위치에 배치돼 있다. 손잡이 원점을 손 뼈에 맞춘다.
+      // 검의 기존 회전·스케일은 그대로 유지한다.
+      purchasedSword.position.set(0,0,0);
+      purchasedSword.updateMatrixWorld(true);
       avatar.userData.ichigoPurchasedSword=purchasedSword;
       // 검 자체의 회전값을 보존한다. 본 움직임이 약하더라도 검이 확실히 베도록 사용.
       avatar.userData.ichigoSwordRestQuaternion=purchasedSword.quaternion.clone();
