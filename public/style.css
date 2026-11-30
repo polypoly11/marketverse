@@ -693,21 +693,48 @@ aside {
   line-height: 1.6;
 }
 
+/* 경제 캘린더: 일정이 잘리지 않도록 스크롤 허용 */
 .econ-frame {
   position: relative;
-  height: 280px;
-  overflow: hidden;
-  background: #0b1726;
+  display: block;
+  width: 100%;
+  height: 540px;
+  max-height: 540px;
+  overflow-x: auto;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 8px;
+  scrollbar-width: auto;
+  scrollbar-color: #8193a8 #e5eaf0;
+}
+
+/* 오른쪽 패널보다 넓게 배치해 '발표' 등 열 줄바꿈 완화 */
+.econ-frame iframe {
+  display: block;
+  width: 850px;
+  min-width: 850px;
+  max-width: none;
+  height: 1000px;
+  min-height: 1000px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #ffffff;
+}
+
+.econ-frame::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.econ-frame::-webkit-scrollbar-track {
+  background: #e5eaf0;
   border-radius: 8px;
 }
 
-.econ-frame iframe {
-  display: block;
-  width: 100%;
-  height: 900px;
-  margin-top: -80px;
-  border: 0;
-  background: white;
+.econ-frame::-webkit-scrollbar-thumb {
+  background: #8193a8;
+  border-radius: 8px;
 }
 
 .econ-credit {
