@@ -208,7 +208,16 @@ export async function createGoogleAuth(app) {
     for (const [key,value] of pending) {
       if (now-value.createdAt>PENDING_MAX_AGE_MS) pending.delete(key);
     }
-    pending.set(state,{verifier,guestHash,createdAt:now});
+    const returnTo = req.body?.returnTo === '/admin'
+  ? '/admin'
+  : '/';
+
+pending.set(state,{
+  verifier,
+  guestHash,
+  createdAt:now,
+  returnTo
+});
     const url=new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.searchParams.set('client_id',clientId);
     url.searchParams.set('redirect_uri',redirectUri);
@@ -311,8 +320,13 @@ export async function createGoogleAuth(app) {
       } finally {
         db.release();
       }
-      res.cookie(COOKIE_NAME,sessionToken,cookieOptions(req));
-      res.redirect(303,'/');
+res.cookie(COOKIE_NAME,sessionToken,cookieOptions(req));
+
+res.redirect(
+  303,
+  match.returnTo === '/admin' ? '/admin' : '/'
+);
+      
     } catch(error) {
       console.error('[AUTH] Google callback:',error);
       res.status(502).send('Google 로그인에 실패했습니다. JMC로 돌아가 다시 시도해 주세요.');
