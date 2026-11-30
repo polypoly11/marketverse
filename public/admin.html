@@ -399,6 +399,17 @@
       .card strong { font-size: 25px; }
       .panel { padding: 17px; }
     }
+
+    /* 센드비 쿠폰 일괄 등록: 기존 관리자 디자인과 통일 */
+    .gift-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
+    .gift-stat { background:var(--raised); border:1px solid var(--line); border-radius:12px; padding:17px; }
+    .gift-stat small { display:block; color:var(--muted); }
+    .gift-stat strong { display:block; margin-top:6px; font-size:26px; font-variant-numeric:tabular-nums; }
+    .gift-upload-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .gift-field { display:block; font-weight:700; font-size:13px; margin-bottom:7px; }
+    .gift-note { color:var(--muted); font-size:12px; line-height:1.7; }
+    .gift-result { white-space:pre-wrap; overflow-wrap:anywhere; background:#0a1625; border:1px solid var(--line); border-radius:10px; padding:15px; min-height:75px; font:12px/1.7 ui-monospace,Consolas,monospace; }
+    @media(max-width:760px) { .gift-columns {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px} .gift-stat {padding:10px} .gift-stat strong {font-size:22px} .gift-upload-grid {grid-template-columns:1fr} }
   </style>
 </head>
 <body>
@@ -446,6 +457,9 @@
         </button>
         <button data-tab="settings">
           ⚙ 운영 설정
+        </button>
+        <button data-tab="gifts">
+          🎁 기프티콘 관리
         </button>
       </nav>
 
@@ -769,6 +783,51 @@
           Railway 재시작 시 초기화됩니다.
         </p>
       </section>
+
+      <!-- 관리자 Google 로그인 후 접근 가능한 센드비 일괄 등록 -->
+      <section id="tab-gifts" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>🎁 기프티콘 재고 현황</h2>
+              <p class="muted">기존 JMC 선물상자와 동일한 쿠폰 재고를 조회합니다.</p>
+            </div>
+            <button type="button" class="button secondary mini" id="gift-stock-refresh">재고 새로고침</button>
+          </div>
+          <div class="gift-columns">
+            <div class="gift-stat"><small>전체 쿠폰</small><strong id="gift-total">—</strong></div>
+            <div class="gift-stat"><small>미지급 쿠폰</small><strong id="gift-unused">—</strong></div>
+            <div class="gift-stat"><small>지급·사용 등</small><strong id="gift-assigned">—</strong></div>
+          </div>
+          <p class="gift-note" id="gift-stock-message">조회 버튼을 눌러 재고를 확인하세요.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>센드비 PIN 기프티콘 일괄 등록</h2>
+              <p class="muted">쿠폰번호 XLSX와 쿠폰 원본 이미지 ZIP을 한 번에 업로드합니다.</p>
+            </div>
+          </div>
+          <p class="gift-note">관리자 Google 로그인과 별개로, Railway의 JMC_GIFT_IMPORT_KEY를 입력해야 합니다. 키는 현재 화면의 메모리에서만 사용하고 브라우저에 저장하지 않습니다.</p>
+          <label class="gift-field" for="gift-import-key">Railway 기프티콘 관리자 키</label>
+          <input type="password" id="gift-import-key" autocomplete="off" placeholder="JMC_GIFT_IMPORT_KEY 입력">
+          <div class="gift-upload-grid" style="margin-top:15px">
+            <div>
+              <label class="gift-field" for="gift-xlsx">쿠폰번호 엑셀 (.xlsx)</label>
+              <input id="gift-xlsx" type="file" accept=".xlsx">
+            </div>
+            <div>
+              <label class="gift-field" for="gift-zip">원본 기프티콘 이미지 (.zip)</label>
+              <input id="gift-zip" type="file" accept=".zip">
+            </div>
+          </div>
+          <p class="gift-note" style="margin-top:12px">엑셀의 쿠폰번호와 ZIP 이미지 파일명이 동일하거나, 엑셀에 image_file 열이 있어야 자동 연결됩니다. 암호화된 파일은 로컬에서 먼저 해제하세요. 실제 쿠폰 구매 전 테스트 파일로 검증하세요.</p>
+          <div class="actions">
+            <button class="button" id="gift-import-submit" type="button">엑셀 + 이미지 ZIP 일괄 등록</button>
+          </div>
+          <pre class="gift-result" id="gift-import-result" aria-live="polite">아직 등록하지 않았습니다.</pre>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -887,12 +946,82 @@ function showLogin() {
       activeTab = tab;
 
       for (const name of [
-        'overview','players','chats','settings'
+        'overview','players','chats','settings','gifts'
       ]) {
         $('tab-' + name).hidden = name !== tab;
       }
 
-      document.querySelectorAll('[data-tab]')
+      // JMC 센드비 기프티콘 재고 조회 및 XLSX + ZIP 일괄 등록
+    function giftAuth() {
+      const key = $('gift-import-key').value.trim();
+      if (!key) throw new Error('Railway 기프티콘 관리자 키를 입력하세요.');
+      return {Authorization: 'Bearer ' + key};
+    }
+
+    async function giftFetch(url, options = {}) {
+      const response = await fetch(url, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        ...options,
+        headers: {...(options.headers || {}), ...giftAuth()}
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `요청 오류 (${response.status})`);
+      return result;
+    }
+
+    async function refreshGiftStock() {
+      const button = $('gift-stock-refresh');
+      button.disabled = true;
+      try {
+        const result = await giftFetch('/api/admin/sendbee-gifts/stock');
+        const stock = result.stock || {};
+        const entries = Object.entries(stock);
+        const total = entries.reduce((sum, [, count]) => sum + Number(count || 0), 0);
+        const unused = Number(stock.unused || 0);
+        $('gift-total').textContent = total.toLocaleString();
+        $('gift-unused').textContent = unused.toLocaleString();
+        $('gift-assigned').textContent = (total - unused).toLocaleString();
+        $('gift-stock-message').textContent = '재고 조회 완료 · ' + JSON.stringify(stock);
+      } catch (error) {
+        $('gift-stock-message').textContent = error.message;
+        toast(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    $('gift-stock-refresh').onclick = refreshGiftStock;
+    $('gift-import-submit').onclick = async () => {
+      const spreadsheet = $('gift-xlsx').files[0];
+      const images = $('gift-zip').files[0];
+      if (!spreadsheet || !images) {
+        toast('쿠폰 엑셀과 이미지 ZIP을 모두 선택하세요.', true);
+        return;
+      }
+      if (!confirm('선택한 쿠폰과 원본 이미지를 JMC 실제 재고에 등록할까요?')) return;
+      const button = $('gift-import-submit');
+      button.disabled = true;
+      $('gift-import-result').textContent = '검증 및 등록 진행 중…';
+      try {
+        const body = new FormData();
+        body.append('spreadsheet', spreadsheet);
+        body.append('images', images);
+        const result = await giftFetch('/api/admin/sendbee-gifts/import', {
+          method: 'POST', body
+        });
+        $('gift-import-result').textContent = JSON.stringify(result, null, 2);
+        toast(`기프티콘 ${result.imported ?? 0}개 등록 완료`);
+        await refreshGiftStock();
+      } catch (error) {
+        $('gift-import-result').textContent = '등록 실패: ' + error.message;
+        toast(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    };
+
+    document.querySelectorAll('[data-tab]')
         .forEach(b => {
           b.classList.toggle(
             'active',
@@ -904,7 +1033,8 @@ function showLogin() {
         overview:'대시보드',
         players:'접속자 관리',
         chats:'채팅 관리',
-        settings:'운영 설정'
+        settings:'운영 설정',
+         gifts:'기프티콘 관리'
       })[tab];
     }
 
