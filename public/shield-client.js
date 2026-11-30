@@ -1,4 +1,4 @@
-// 보스 실드 드랍(2개), PC F/G 키, 모바일 버튼, 10초 시각 효과.
+// 보스 실드 드랍(2개), PC D/G 키, 모바일 버튼, 10초 시각 효과.
 // 피해/습득/사용 가능 판정은 서버(shield-system.js)에서만 처리한다.
 export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getMyId,send}) {
   const drops=new Map();
@@ -9,7 +9,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   ui.style.cssText=`position:fixed;left:0;top:0;z-index:9998;display:none;
     flex-direction:column;align-items:stretch;gap:0;pointer-events:auto`;
   ui.innerHTML=`<button type="button" id="jmc-shield-use" style="background:rgba(10,41,57,.96);color:#baf5ff;
-    border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer" title="실드 사용 (F)">
+    border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer" title="실드 사용 (D)">
       <span class="jmc-shield-symbol" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false">
           <defs>
@@ -118,7 +118,8 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   function onMessage(m) {
     if(m.type==='shield_state') {
       state={quantity:Number(m.quantity)||0,max:Number(m.max)||3,activeUntil:Number(m.activeUntil)||0};
-      useButton.textContent=`🛡\nSHIELD\n${state.quantity}/${state.max}`;
+      const countEl=useButton.querySelector('.jmc-shield-count');
+      if(countEl) countEl.textContent=`${state.quantity}/${state.max}`;
       useButton.disabled=state.quantity<=0||state.activeUntil>Date.now();
       if(state.activeUntil>Date.now())showShield(String(getMyId()),state.activeUntil);
       else removeShield(String(getMyId()));
@@ -140,7 +141,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   pickupButton.addEventListener('click',pickup);
   window.addEventListener('keydown',e=>{
     if(e.repeat||e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
-    if(e.code==='KeyF'){e.preventDefault();use();}
+    if(e.code==='KeyD'){e.preventDefault();use();}
     if(e.code==='KeyG' && nearestDrop){e.preventDefault();pickup();}
   });
   function update(now) {
