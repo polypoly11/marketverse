@@ -1,4 +1,5 @@
 import {createMissileSystem} from './missile-server.js';
+import {createShieldSystem} from './shield-system.js';
 import express from 'express';
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -354,6 +355,19 @@ function presence() {
 // ========================================
 
 const raid = await createBossRaid({clients, send, broadcast});
+// 고래 처치 이벤트에만 후킹: 기존 레이드·고래의 결정 보상 로직은 유지.
+const shieldSystem = await createShieldSystem({clients,send,broadcast});
+const originalRaidHit = raid.hit.bind(raid);
+raid.hit = (...args) => {
+  const before = raid.snapshot();
+  const result = originalRaidHit(...args);
+  const after = raid.snapshot();
+  if (before.state === 'active' && after.state === 'loot') {
+    void shieldSystem.onBossDefeat(after.id,after.defeatedAt);
+  }
+  return result;
+};
+
 const googleAuth = await createGoogleAuth(app);
 // ========================================
 // Google 계정 PVP 전적 저장
@@ -482,7 +496,8 @@ const missileSystem = createMissileSystem({
   broadcast,
   raid,
   recordPvpKill,
-  presence
+  presence,
+  shieldSystem
 });
 mountAdmin(app, {
   clients,
@@ -1057,6 +1072,7 @@ if (firstJoin) {
 }
 
       void raid.inventory.sendSnapshot(ws, p);
+      void shieldSystem.join(ws, p);
 
       send(ws, {
         type: 'hp',
@@ -1117,6 +1133,8 @@ if (firstJoin) {
       publishNpcMode(p);
       return;
     }
+
+    if (shieldSystem.handle(ws, p, m)) return;
 
     if (missileSystem.handle(ws, p, m)) {
   return;
