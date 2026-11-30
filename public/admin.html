@@ -551,6 +551,31 @@
               </form>
             </div>
 
+            <!-- 홈페이지 공지사항은 전체 채팅 공지와 완전히 별도로 운영 -->
+            <div class="panel" id="jmc-site-notice-manager">
+              <div class="panel-head">
+                <div>
+                  <h2>📋 홈페이지 공지사항 관리</h2>
+                  <p class="muted">홈페이지 상단 📢 공지사항 메모장에만 표시됩니다. 채팅으로 전송되지 않습니다.</p>
+                </div>
+              </div>
+              <form class="notice-form" id="site-notice-form">
+                <textarea id="site-notice-message" maxlength="2000" rows="5" placeholder="홈페이지 상단에 표시할 공지 내용을 작성하세요." required></textarea>
+                <div class="actions">
+                  <button type="submit" class="button" id="site-notice-save">홈페이지 공지 등록</button>
+                  <button type="button" class="button secondary" id="site-notice-cancel" hidden>수정 취소</button>
+                  <span class="muted" id="site-notice-count">0 / 2000</span>
+                </div>
+              </form>
+              <div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+                <strong>등록된 홈페이지 공지</strong>
+                <button class="button secondary mini" type="button" id="site-notice-refresh">새로고침</button>
+              </div>
+              <div id="site-notice-list" class="stack" style="margin-top:12px">
+                <p class="muted">공지 목록을 불러오세요.</p>
+              </div>
+            </div>
+
             <div class="panel">
               <div class="panel-head">
                 <h2>최근 운영 기록</h2>
@@ -762,6 +787,19 @@
     type="button"
   >
     🐋 고래비늘 5개 채우기
+  </button>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>🛡 실드 테스트 관리</h2>
+  </div>
+  <p class="muted">
+    관리자 본인 Google 계정의 실드를 최대 3개까지 채웁니다.
+    일반 이용자, 기존 실드 드랍과 방어 판정은 변경하지 않습니다.
+  </p>
+  <button id="refill-shields" class="button secondary" type="button">
+    🛡 실드 3개 채우기
   </button>
 </div>
         <div class="panel">
@@ -1582,9 +1620,7 @@ $('login-form').onsubmit = async e => {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-  returnTo: '/admin'
-})
+        body: JSON.stringify({})
       }
     );
 
@@ -1614,6 +1650,98 @@ $('login-form').onsubmit = async e => {
         b.onclick = () =>
           changeTab(b.dataset.goto);
       });
+
+    // 홈페이지 공지: 기존 채팅 전체공지와 별도의 입력·수정·삭제 화면
+    let siteNoticeEditingId = null;
+    let siteNoticeRows = [];
+    const siteMessage = $('site-notice-message');
+    const siteCount = $('site-notice-count');
+    const siteList = $('site-notice-list');
+    const resetSiteNotice = () => {
+      siteNoticeEditingId = null;
+      siteMessage.value = '';
+      siteCount.textContent = '0 / 2000';
+      $('site-notice-save').textContent = '홈페이지 공지 등록';
+      $('site-notice-cancel').hidden = true;
+    };
+    async function loadSiteNotices() {
+      siteList.replaceChildren();
+      const loading = document.createElement('p');
+      loading.className = 'muted';
+      loading.textContent = '불러오는 중...';
+      siteList.append(loading);
+      try {
+        const result = await request('/api/admin/site-notices');
+        siteNoticeRows = Array.isArray(result.notices) ? result.notices : [];
+        siteList.replaceChildren();
+        if (!siteNoticeRows.length) {
+          const empty = document.createElement('p');
+          empty.className = 'muted';
+          empty.textContent = '등록된 홈페이지 공지가 없습니다.';
+          siteList.append(empty);
+          return;
+        }
+        for (const entry of siteNoticeRows) {
+          const card = document.createElement('div');
+          card.style.cssText = 'padding:12px;border:1px solid #354960;border-radius:10px;background:#0d1a2a';
+          const date = document.createElement('small');
+          date.className = 'muted';
+          const parsed = new Date(entry.created_at);
+          date.textContent = Number.isNaN(parsed.getTime()) ? '등록일 확인 불가' : parsed.toLocaleString('ko-KR');
+          const body = document.createElement('p');
+          body.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0;line-height:1.65';
+          body.textContent = entry.message || '';
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+          const edit = document.createElement('button');
+          edit.type = 'button'; edit.className = 'button secondary mini'; edit.textContent = '수정';
+          edit.addEventListener('click', () => {
+            siteNoticeEditingId = entry.id;
+            siteMessage.value = entry.message || '';
+            siteCount.textContent = siteMessage.value.length + ' / 2000';
+            $('site-notice-save').textContent = '홈페이지 공지 수정 저장';
+            $('site-notice-cancel').hidden = false;
+            siteMessage.focus();
+            $('site-notice-form').scrollIntoView({behavior:'smooth',block:'center'});
+          });
+          const remove = document.createElement('button');
+          remove.type = 'button'; remove.className = 'button danger mini'; remove.textContent = '삭제';
+          remove.addEventListener('click', async () => {
+            if (!confirm('이 홈페이지 공지사항을 삭제할까요? 채팅 공지에는 영향을 주지 않습니다.')) return;
+            try {
+              await request('/api/admin/site-notices/delete', {id:entry.id});
+              if (siteNoticeEditingId === entry.id) resetSiteNotice();
+              toast('홈페이지 공지를 삭제했습니다.');
+              await loadSiteNotices();
+            } catch(error) {toast(error.message,true);}
+          });
+          actions.append(edit, remove);
+          card.append(date,body,actions);
+          siteList.append(card);
+        }
+      } catch (error) {
+        siteList.replaceChildren();
+        const msg = document.createElement('p');
+        msg.className = 'muted';
+        msg.textContent = '공지 목록 조회 실패: ' + error.message;
+        siteList.append(msg);
+      }
+    }
+    siteMessage.addEventListener('input', () => {siteCount.textContent = siteMessage.value.length + ' / 2000';});
+    $('site-notice-cancel').addEventListener('click',resetSiteNotice);
+    $('site-notice-refresh').addEventListener('click',loadSiteNotices);
+    $('site-notice-form').addEventListener('submit',async e => {
+      e.preventDefault();
+      const message = siteMessage.value.trim();
+      if (!message) return;
+      try {
+        await request('/api/admin/site-notices/save', {id:siteNoticeEditingId,message});
+        toast(siteNoticeEditingId ? '홈페이지 공지를 수정했습니다.' : '홈페이지 공지를 등록했습니다.');
+        resetSiteNotice();
+        await loadSiteNotices();
+      } catch(error) {toast(error.message,true);}
+    });
+    loadSiteNotices();
 
     $('notice-message').oninput = () => {
       $('notice-count').textContent =
@@ -1767,6 +1895,20 @@ $('refill-missiles').onclick = async () => {
     button.disabled = false;
   }
 };
+    $('refill-shields').onclick = async () => {
+      if (!confirm('관리자 본인 계정의 실드를 최대 3개까지 채울까요?')) return;
+      const button = $('refill-shields');
+      button.disabled = true;
+      try {
+        const result = await request('/api/admin/shields/refill', {});
+        toast(`🛡 실드 충전 완료: ${result.count}/${result.max}개`);
+        await refresh();
+      } catch (error) {
+        toast(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    };
     $('reset-votes').onclick = () => {
       if (
         confirm(
