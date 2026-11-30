@@ -9,9 +9,25 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   ui.style.cssText=`position:fixed;left:0;top:0;z-index:9998;display:none;
     flex-direction:column;align-items:stretch;gap:0;pointer-events:auto`;
   ui.innerHTML=`<button type="button" id="jmc-shield-use" style="background:rgba(10,41,57,.96);color:#baf5ff;
-    border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer">🛡 실드 0/3 (F)</button>
+    border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer" title="실드 사용 (F)">
+      <span class="jmc-shield-symbol" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <defs>
+            <linearGradient id="jmc-shield-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#9ffaff"></stop>
+              <stop offset="52%" stop-color="#57dff9"></stop>
+              <stop offset="100%" stop-color="#1fb3e8"></stop>
+            </linearGradient>
+          </defs>
+          <path fill="url(#jmc-shield-grad)" stroke="#d8fbff" stroke-width="1.15" d="M12 2.3 19 4.7v6.08c0 4.52-2.74 8.66-7 10.57-4.26-1.91-7-6.05-7-10.57V4.7L12 2.3Z"></path>
+          <path fill="none" stroke="#eaffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M8.65 11.9 10.95 14.2 15.55 9.6"></path>
+          <path fill="none" stroke="rgba(255,255,255,.7)" stroke-width="1" d="M12 4.2v13.35"></path>
+        </svg>
+      </span>
+      <span class="jmc-shield-count">0/3</span>
+    </button>
     <button type="button" id="jmc-shield-pickup" hidden style="background:rgba(10,41,57,.96);color:#fff;
-    border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer">🛡 실드 줍기 (G)</button>
+    border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer">🛡 줍기 (G)</button>
     <span id="jmc-shield-timer" style="color:#a9f0ff;font:700 11px Arial"></span>`;
   document.body.appendChild(ui);
   const useButton=ui.querySelector('#jmc-shield-use');
@@ -20,9 +36,29 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   shieldStyle.textContent=`
     #jmc-shield-controls #jmc-shield-use {
       width:100%;height:100%;min-height:0;box-sizing:border-box;
-      padding:4px 2px!important;white-space:pre-line;
-      font:700 12px/1.35 Arial,sans-serif;
+      padding:4px 2px!important;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:3px;font:700 12px/1.35 Arial,sans-serif;
       box-shadow:0 5px 18px rgba(0,0,0,.28);
+      position:relative;overflow:hidden;
+      background:
+        radial-gradient(circle at 50% 28%, rgba(126,239,255,.26), transparent 45%),
+        linear-gradient(180deg, rgba(11,41,58,.98), rgba(8,29,45,.98));
+    }
+    #jmc-shield-controls #jmc-shield-use::after {
+      content:'';position:absolute;inset:1px;border-radius:8px;pointer-events:none;
+      box-shadow: inset 0 0 0 1px rgba(175,248,255,.16), inset 0 14px 22px rgba(0,0,0,.18);
+    }
+    #jmc-shield-controls .jmc-shield-symbol {
+      width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+      filter:drop-shadow(0 0 7px rgba(111,239,255,.35));
+    }
+    #jmc-shield-controls .jmc-shield-symbol svg {
+      width:100%;height:100%;display:block;
+    }
+    #jmc-shield-controls .jmc-shield-count {
+      font:800 12px/1 Arial,sans-serif;letter-spacing:.2px;color:#ffffff;
+      text-shadow:0 1px 4px rgba(0,0,0,.45);
     }
     #jmc-shield-controls #jmc-shield-pickup {
       position:absolute;left:calc(100% + 6px);top:0;
