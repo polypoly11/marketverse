@@ -64,6 +64,10 @@ export function installMissileClient({
     cursor:help;
     box-shadow:0 5px 18px rgba(0,0,0,.28);
     overflow:hidden;
+    transform: translateZ(0);
+backface-visibility: hidden;
+-webkit-backface-visibility: hidden;
+contain: layout paint;
   `;
 
   // 기존 마우스 오버 안내 설명 그대로 유지
@@ -551,6 +555,11 @@ export function installMissileClient({
     touch-action:none;
     user-select:none;
     cursor:pointer;
+    transform: translateZ(0);
+backface-visibility: hidden;
+-webkit-backface-visibility: hidden;
+contain: layout paint;
+-webkit-tap-highlight-color: transparent;
   `;
 
   document.body.appendChild(mobileButton);
