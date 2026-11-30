@@ -5,15 +5,37 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   const shields=new Map();
   const ui=document.createElement('div');
   ui.id='jmc-shield-controls';
-  ui.style.cssText=`position:absolute;right:9px;top:60px;z-index:45;display:flex;
-    flex-direction:column;align-items:flex-end;gap:6px;pointer-events:auto`;
+  // 미사일 충전칸 바로 오른쪽에 배치한다.
+  // 화면 상단/기프티콘 알림 영역에 고정하지 않는다.
+  ui.style.cssText=`position:fixed;left:0;top:0;z-index:9998;display:none;
+    flex-direction:column;align-items:stretch;gap:5px;width:70px;pointer-events:auto`;
   ui.innerHTML=`<button type="button" id="jmc-shield-use" style="background:rgba(10,41,57,.96);color:#baf5ff;
     border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer">🛡 실드 0/3 (F)</button>
     <button type="button" id="jmc-shield-pickup" hidden style="background:rgba(10,41,57,.96);color:#fff;
     border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer">🛡 실드 줍기 (G)</button>
     <span id="jmc-shield-timer" style="color:#a9f0ff;font:700 11px Arial"></span>`;
-  sceneEl.appendChild(ui);
+  document.body.appendChild(ui);
   const useButton=ui.querySelector('#jmc-shield-use');
+  // 미사일 충전 표시와 비슷한 크기의 카드로 표시한다.
+  const shieldStyle=document.createElement('style');
+  shieldStyle.textContent=`
+    #jmc-shield-controls #jmc-shield-use {
+      width:70px;min-height:64px;box-sizing:border-box;
+      padding:6px 3px!important;white-space:pre-line;
+      font:700 12px/1.35 Arial,sans-serif;
+      box-shadow:0 5px 18px rgba(0,0,0,.28);
+    }
+    #jmc-shield-controls #jmc-shield-pickup {
+      width:70px;box-sizing:border-box;padding:7px 3px!important;
+      font:700 11px/1.35 Arial,sans-serif;
+    }
+    #jmc-shield-controls #jmc-shield-timer {
+      text-align:center;white-space:nowrap;
+      font:700 10px Arial,sans-serif;
+    }
+    #jmc-shield-controls [hidden] {display:none!important;}
+  `;
+  document.head.appendChild(shieldStyle);
   const pickupButton=ui.querySelector('#jmc-shield-pickup');
   const timeLabel=ui.querySelector('#jmc-shield-timer');
   let state={quantity:0,max:3,activeUntil:0};
@@ -59,7 +81,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   function onMessage(m) {
     if(m.type==='shield_state') {
       state={quantity:Number(m.quantity)||0,max:Number(m.max)||3,activeUntil:Number(m.activeUntil)||0};
-      useButton.textContent=`🛡 실드 ${state.quantity}/${state.max} (F)`;
+      useButton.textContent=`🛡\nSHIELD\n${state.quantity}/${state.max}`;
       useButton.disabled=state.quantity<=0||state.activeUntil>Date.now();
       if(state.activeUntil>Date.now())showShield(String(getMyId()),state.activeUntil);
       else removeShield(String(getMyId()));
@@ -85,9 +107,23 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
     if(e.code==='KeyG' && nearestDrop){e.preventDefault();pickup();}
   });
   function update(now) {
-    // 채팅을 펼친 동안에는 실드 버튼도 접어 게임 UI와 겹치지 않게 한다.
+    // 미사일 재고 표시의 실제 화면 좌표를 따라간다.
+    // PC/모바일 모두 재고칸이 이동하더라도 실드는 항상 오른쪽에 붙는다.
+    const missileIndicator=document.getElementById('jmc-missile-inventory');
     const chat=sceneEl.querySelector('.jmc-scene-chat');
-    ui.style.display=chat && !chat.classList.contains('jmc-chat-collapsed') ? 'none' : 'flex';
+    const chatExpanded=!!(chat && !chat.classList.contains('jmc-chat-collapsed'));
+    if (!missileIndicator || !missileIndicator.getClientRects().length || chatExpanded) {
+      ui.style.display='none';
+    } else {
+      const r=missileIndicator.getBoundingClientRect();
+      const left=Math.round(Math.min(
+        Math.max(4,r.right+8),window.innerWidth-74
+      ));
+      const top=Math.round(Math.max(4,Math.min(r.top,window.innerHeight-75)));
+      if (ui.style.left!==`${left}px`) ui.style.left=`${left}px`;
+      if (ui.style.top!==`${top}px`) ui.style.top=`${top}px`;
+      if (ui.style.display!=='flex') ui.style.display='flex';
+    }
     const me=getAvatar();
     nearestDrop=null;
     let nearest=2.5;
