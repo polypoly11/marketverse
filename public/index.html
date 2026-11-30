@@ -4605,6 +4605,289 @@ transform: translate(-50%, -50%) !important;
 })();
 </script>
 
+
+<!-- PC 프리미엄 원라인 헤더: 기존 모바일 UI 및 버튼 로직 보존 -->
+<style id="jmc-pc-premium-one-line-20261130">
+@media screen and (min-width:981px) and (pointer:fine) {
+  html body.jmc-compact-header > header,
+  html body > header {
+    box-sizing:border-box !important;
+    display:flex !important;
+    flex-direction:row !important;
+    flex-wrap:nowrap !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    min-height:62px !important;
+    height:auto !important;
+    padding:10px clamp(10px,1.3vw,22px) !important;
+    gap:clamp(8px,1vw,18px) !important;
+    background:linear-gradient(115deg,#0d1b2a,#101f30) !important;
+    border-bottom:1px solid rgba(168,191,209,.17) !important;
+  }
+  html body > header .logo,
+  html body.jmc-compact-header > header .logo {
+    flex:0 0 auto !important;
+    width:auto !important;
+    max-width:245px !important;
+    min-width:0 !important;
+    margin:0 !important;
+    font-size:clamp(15px,1.35vw,19px) !important;
+    line-height:1.1 !important;
+    white-space:nowrap !important;
+    letter-spacing:-.45px !important;
+  }
+  html body > header .logo small,
+  html body.jmc-compact-header > header .logo small {display:none !important;}
+  html body > header .top,
+  html body.jmc-compact-header > header .top {
+    box-sizing:border-box !important;
+    display:flex !important;
+    flex:0 1 auto !important;
+    flex-direction:row !important;
+    flex-wrap:nowrap !important;
+    align-items:center !important;
+    justify-content:flex-end !important;
+    gap:clamp(4px,.5vw,9px) !important;
+    width:auto !important;
+    max-width:calc(100% - 170px) !important;
+    min-width:0 !important;
+    padding:0 !important;
+    margin:0 0 0 auto !important;
+    white-space:nowrap !important;
+  }
+  html body > header .top > *,
+  html body.jmc-compact-header > header .top > * {flex-shrink:0 !important;}
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {
+    box-sizing:border-box !important;
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:5px !important;
+    width:auto !important;
+    height:34px !important;
+    padding:0 clamp(6px,.65vw,12px) !important;
+    margin:0 !important;
+    border:1px solid #3d7568 !important;
+    border-radius:9px !important;
+    background:#14283a !important;
+    box-shadow:0 2px 9px rgba(0,0,0,.1) !important;
+  }
+  html body > header #jmc-live-status > .live,
+  html body.jmc-compact-header > header #jmc-live-status > .live {
+    display:inline !important;
+    position:static !important;
+    width:auto !important;
+    height:auto !important;
+    min-height:0 !important;
+    padding:0 !important;
+    margin:0 !important;
+    border:0 !important;
+    background:transparent !important;
+    color:#aaf2d4 !important;
+    font:700 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    white-space:nowrap !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:3px !important;
+    position:static !important;
+    width:auto !important;
+    height:auto !important;
+    padding:0 !important;
+    margin:0 !important;
+    background:transparent !important;
+    border:0 !important;
+    font:600 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    color:#e4edf6 !important;
+    white-space:nowrap !important;
+  }
+  html body > header #jmc-live-status #online,
+  html body.jmc-compact-header > header #jmc-live-status #online {font:700 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;color:#fff !important;}
+  html body > header #jmc-live-status .jmc-live-count::after,
+  html body.jmc-compact-header > header #jmc-live-status .jmc-live-count::after {display:none !important;content:none !important;}
+  html body > header #jmc-mobile-notice-button,
+  html body.jmc-compact-header > header #jmc-mobile-notice-button,
+  html body > header #rename,
+  html body.jmc-compact-header > header #rename,
+  html body > header #jmc-account-button,
+  html body.jmc-compact-header > header #jmc-account-button,
+  html body > header #jmc-mobile-google-login,
+  html body.jmc-compact-header > header #jmc-mobile-google-login,
+  html body > header #jmc-header-google-logout:not([hidden]),
+  html body.jmc-compact-header > header #jmc-header-google-logout:not([hidden]) {
+    box-sizing:border-box !important;
+    display:inline-flex !important;
+    position:static !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:auto !important;
+    max-width:none !important;
+    min-width:0 !important;
+    height:34px !important;
+    min-height:34px !important;
+    margin:0 !important;
+    padding:0 clamp(7px,.8vw,12px) !important;
+    border:1px solid #4c637b !important;
+    border-radius:9px !important;
+    background:#192d40 !important;
+    color:#e7f0f7 !important;
+    font:600 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    white-space:nowrap !important;
+    cursor:pointer !important;
+  }
+  html body > header #jmc-mobile-notice-button,
+  html body.jmc-compact-header > header #jmc-mobile-notice-button {
+    display:inline-flex !important;
+    border-color:#9f865b !important;
+    background:#242c35 !important;
+    color:#f1d6a5 !important;
+  }
+  html body > header #jmc-mobile-google-login,
+  html body.jmc-compact-header > header #jmc-mobile-google-login {
+    background:#e8edf3 !important;
+    border-color:#e8edf3 !important;
+    color:#24364c !important;
+    font-weight:700 !important;
+  }
+  html body > header #jmc-mobile-google-login[hidden],
+  html body.jmc-compact-header > header #jmc-mobile-google-login[hidden] {display:none !important;}
+  html body > header #jmc-header-tools,
+  html body.jmc-compact-header > header #jmc-header-tools,
+  html body > header #jmc-header-tools-line,
+  html body.jmc-compact-header > header #jmc-header-tools-line {
+    display:inline-flex !important;
+    flex:0 0 auto !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:clamp(4px,.5vw,9px) !important;
+    width:auto !important;
+    min-width:0 !important;
+    height:auto !important;
+    padding:0 !important;
+    margin:0 !important;
+  }
+  html body > header #lounge-clock,
+  html body.jmc-compact-header > header #lounge-clock {
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    position:static !important;
+    box-sizing:border-box !important;
+    width:auto !important;
+    height:34px !important;
+    min-height:34px !important;
+    margin:0 !important;
+    padding:0 clamp(6px,.7vw,11px) !important;
+    border:1px solid #4c637b !important;
+    border-radius:9px !important;
+    background:#192d40 !important;
+    color:#d9e7f3 !important;
+    font:600 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    white-space:nowrap !important;
+  }
+  html body > header #jmc-sfx-toggle,
+  html body.jmc-compact-header > header #jmc-sfx-toggle {
+    box-sizing:border-box !important;
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    position:static !important;
+    width:auto !important;
+    height:34px !important;
+    min-height:34px !important;
+    padding:0 clamp(7px,.8vw,12px) !important;
+    margin:0 !important;
+    border-width:1.5px !important;
+    border-style:solid !important;
+    border-color:#41c58e !important;
+    border-radius:9px !important;
+    background:#192d40 !important;
+    color:#e7f0f7 !important;
+    box-shadow:none !important;
+    font:600 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    white-space:nowrap !important;
+    cursor:pointer !important;
+  }
+  html body > header #jmc-sfx-toggle.jmc-sfx-off,
+  html body.jmc-compact-header > header #jmc-sfx-toggle.jmc-sfx-off {border-color:#d66d7d !important;}
+  html body > header #jmc-sfx-toggle.jmc-sfx-on,
+  html body.jmc-compact-header > header #jmc-sfx-toggle.jmc-sfx-on {border-color:#41c58e !important;}
+  html body > header #jmc-header-help,
+  html body.jmc-compact-header > header #jmc-header-help {display:none !important;}
+  html body > header #jmc-mobile-google-kd-note,
+  html body.jmc-compact-header > header #jmc-mobile-google-kd-note {display:none !important;}
+  #jmc-mobile-notice-overlay:not([hidden]) {
+    position:fixed !important;
+    inset:0 !important;
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    z-index:20050 !important;
+    background:rgba(2,10,18,.75) !important;
+    padding:22px !important;
+    box-sizing:border-box !important;
+  }
+  #jmc-mobile-notice-dialog {
+    box-sizing:border-box !important;
+    width:min(100%,420px) !important;
+    padding:22px !important;
+    border:1px solid rgba(215,185,130,.38) !important;
+    border-radius:16px !important;
+    background:linear-gradient(145deg,#172c3f,#0b1b2c) !important;
+    color:#e8f2fa !important;
+    box-shadow:0 20px 55px rgba(0,0,0,.4) !important;
+    font-family:Arial,sans-serif !important;
+  }
+  #jmc-mobile-notice-dialog h2 {margin:0 !important;font-size:17px !important;color:#f1d7a7 !important;}
+  #jmc-mobile-notice-dialog p {margin:16px 0 20px !important;font-size:13px !important;line-height:1.7 !important;color:#c4d4e1 !important;}
+  #jmc-mobile-notice-close {display:block !important;width:100% !important;min-height:38px !important;border:1px solid rgba(166,190,209,.4) !important;border-radius:9px !important;background:#243f57 !important;color:#fff !important;font:700 12px Arial,sans-serif !important;cursor:pointer !important;}
+}
+@media screen and (min-width:981px) and (pointer:fine) and (max-width:1199px) {
+  html body > header .logo,
+  html body.jmc-compact-header > header .logo {font-size:15px !important;letter-spacing:-.8px !important;}
+  html body > header .top,
+  html body.jmc-compact-header > header .top {gap:3px !important;}
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {gap:3px !important;padding:0 5px !important;}
+  html body > header #jmc-mobile-notice-button,
+  html body > header #rename,
+  html body > header #jmc-account-button,
+  html body > header #jmc-mobile-google-login,
+  html body > header #lounge-clock,
+  html body > header #jmc-sfx-toggle,
+  html body.jmc-compact-header > header #jmc-mobile-notice-button,
+  html body.jmc-compact-header > header #rename,
+  html body.jmc-compact-header > header #jmc-account-button,
+  html body.jmc-compact-header > header #jmc-mobile-google-login,
+  html body.jmc-compact-header > header #lounge-clock,
+  html body.jmc-compact-header > header #jmc-sfx-toggle {padding-left:5px !important;padding-right:5px !important;font-size:10px !important;}
+}
+</style>
+<script id="jmc-pc-premium-one-line-init-20261130">
+(function(){
+  'use strict';
+  function init(){
+    const sfx=document.getElementById('jmc-sfx-toggle');
+    if(!sfx)return;
+    function sync(){
+      const on=/효과음\s*ON/i.test(sfx.textContent||'');
+      sfx.classList.toggle('jmc-sfx-on',on);
+      sfx.classList.toggle('jmc-sfx-off',!on);
+      sfx.setAttribute('aria-pressed',String(on));
+    }
+    sync();
+    new MutationObserver(sync).observe(sfx,{childList:true,characterData:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
 </body>
 
 
