@@ -3,7 +3,7 @@ import {createShieldClient} from './shield-client.js';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkinnedModel} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/utils/SkeletonUtils.js';
-import {createBossClient} from './boss-client.js?v=20261120-whale-scale-99';
+import {createBossClient} from './boss-client.js?v=20261130-preload-v1';
 const $ = id => document.getElementById(id);
 
 const animals = [
@@ -207,18 +207,24 @@ function loadIchigoGLB(){
   }
   return ichigoGLB.promise;
 }
+// 앱 시작 직후 최신 이치고 GLB를 먼저 다운로드한다. 선택 화면에서 기다리는 시간을 줄인다.
+void loadIchigoGLB();
+
 function attachIchigoGLB(avatar){
   if(!avatar || avatar.userData.animal!=='ichigo')return;
   const body=avatar.userData.bodyGroup;
   if(!body || avatar.userData.ichigoGLBRequested)return;
   avatar.userData.ichigoGLBRequested=true;
   const fallback=body.children.slice();
-  // 실제 GLB 다운로드 중에는 기존 임시 이치고를 보여준다.
-  // GLB 준비 완료 후 아래 body.add(model) 다음에서만 임시 외형을 숨긴다.
+  // 구형 도형 캐릭터가 한 프레임도 보이지 않게 먼저 숨긴다.
+  // 최신 GLB가 준비되면 그때만 화면에 보여준다.
+  fallback.forEach(child=>child.visible=false);
+  avatar.userData.ichigoLoading=true;
   void loadIchigoGLB().then(gltf=>{
     if(!avatar.parent || avatar.userData.ichigoModel)return;
     if(!gltf){
-      fallback.forEach(child=>child.visible=true);
+      avatar.userData.ichigoLoading=false;
+      console.error('[JMC] 최신 이치고 모델을 불러오지 못했습니다. 새로고침하여 재시도해 주세요.');
       return;
     }
     const model=cloneSkinnedModel(gltf.scene);
@@ -227,7 +233,8 @@ function attachIchigoGLB(avatar){
     const size=new THREE.Vector3();
     bounds.getSize(size);
     if(!Number.isFinite(size.y)||size.y<=.001){
-      fallback.forEach(child=>child.visible=true);
+      avatar.userData.ichigoLoading=false;
+      console.error('[JMC] 이치고 GLB 크기 계산 실패. 구형 모델은 표시하지 않습니다.');
       return;
     }
     // root의 CHARACTER_SCALE(0.7)은 그대로 두고 모델 높이를 일치시킴.
@@ -259,6 +266,7 @@ function attachIchigoGLB(avatar){
     }
     fallback.forEach(child=>child.visible=false);
     avatar.userData.ichigoModel=model;
+    avatar.userData.ichigoLoading=false;
     // 원본 GLB 정면 방향을 저장해 참격 중 몸 전체 회전 후에도 복원한다.
     avatar.userData.ichigoModelRestQuaternion=model.quaternion.clone();
     avatar.userData.ichigoFallback=fallback;
@@ -4258,26 +4266,104 @@ let airborneFacing=null;
 const GRAVITY=19;
 const JUMP_SPEED=8;
 
+// 모바일 3D 캔버스 핀치 줌: 페이지 확대나 조이스틱·채팅 터치와 분리한다.
+// 터치 두 개가 모이면 카메라 거리만 변경하고 캐릭터 회전은 잠시 중지한다.
+const sceneTouchPointers=new Map();
+let pinchStartDistance=0;
+let pinchStartZoom=cameraZoomDistance;
+let pinchGesture=false;
+let mouseDragPointerId=null;
+
+function canvasTouchDistance(){
+  const points=[...sceneTouchPointers.values()];
+  if(points.length<2)return 0;
+  return Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+}
+
 renderer.domElement.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'){
+    if(e.cancelable)e.preventDefault();
+    sceneTouchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{renderer.domElement.setPointerCapture(e.pointerId);}catch{}
+    if(sceneTouchPointers.size>=2){
+      pinchGesture=true;
+      pinchStartDistance=canvasTouchDistance();
+      pinchStartZoom=cameraZoomDistance;
+      dragging=false;
+    }else{
+      // 한 손가락은 기존의 카메라 회전 제스처로 사용한다.
+      lastPointerX=e.clientX;
+    }
+    return;
+  }
+  if(e.pointerType==='mouse' && e.button!==0)return;
   dragging=true;
+  mouseDragPointerId=e.pointerId;
   lastPointerX=e.clientX;
-  renderer.domElement.setPointerCapture(e.pointerId);
+  try{renderer.domElement.setPointerCapture(e.pointerId);}catch{}
 });
 
 renderer.domElement.addEventListener('pointermove',e=>{
-  if(dragging){
+  if(e.pointerType==='touch'){
+    if(!sceneTouchPointers.has(e.pointerId))return;
+    if(e.cancelable)e.preventDefault();
+    sceneTouchPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(sceneTouchPointers.size>=2){
+      const distance=canvasTouchDistance();
+      if(pinchStartDistance>8 && distance>0){
+        // 두 손가락을 벌리면 확대(거리 감소), 오므리면 축소.
+        cameraZoomDistance=THREE.MathUtils.clamp(
+          pinchStartZoom*pinchStartDistance/distance,
+          CAMERA_MIN_ZOOM_DISTANCE,
+          CAMERA_MAX_DISTANCE
+        );
+      }
+      return;
+    }
+    // 핀치 종료 직후 남은 한 손가락으로 갑자기 회전하지 않도록 방지.
+    if(!pinchGesture){
+      yaw+=(e.clientX-lastPointerX)*.005;
+    }
+    lastPointerX=e.clientX;
+    return;
+  }
+  if(dragging && e.pointerId===mouseDragPointerId){
     yaw+=(e.clientX-lastPointerX)*.005;
     lastPointerX=e.clientX;
   }
 });
 
-for(const type of [
-  'pointerup','pointercancel','lostpointercapture'
-]){
-  renderer.domElement.addEventListener(type,()=>{
-    dragging=false;
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  renderer.domElement.addEventListener(type,e=>{
+    if(e.pointerType==='touch'){
+      if(!sceneTouchPointers.has(e.pointerId))return;
+      sceneTouchPointers.delete(e.pointerId);
+      if(sceneTouchPointers.size<2){
+        pinchStartDistance=0;
+        if(sceneTouchPointers.size===1){
+          lastPointerX=[...sceneTouchPointers.values()][0].x;
+        }else{
+          pinchGesture=false;
+        }
+      }else{
+        pinchStartDistance=canvasTouchDistance();
+        pinchStartZoom=cameraZoomDistance;
+      }
+      return;
+    }
+    if(e.pointerId===mouseDragPointerId){
+      dragging=false;
+      mouseDragPointerId=null;
+    }
   });
 }
+
+window.addEventListener('blur',()=>{
+  sceneTouchPointers.clear();
+  pinchStartDistance=0;
+  pinchGesture=false;
+  mouseDragPointerId=null;
+});
 
 window.addEventListener('keydown',e=>{
   if(
