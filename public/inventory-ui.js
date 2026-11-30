@@ -677,169 +677,234 @@ note.textContent = enabled
       }
     }
 
+    // 기프티콘 표시 상태만 브라우저에 저장. 지급받은 쿠폰 원본은 서버에 보존한다.
+    const COUPON_VIEW_KEY = 'jmc-coupon-view-v1';
+    const COUPON_PAGE_SIZE = 5;
+    let couponTab = 'active';
+    let couponPage = 1;
+    let expandedCouponId = null;
+    let couponView = {};
+    try {
+      const stored = JSON.parse(localStorage.getItem(COUPON_VIEW_KEY) || '{}');
+      if (stored && typeof stored === 'object' && !Array.isArray(stored)) couponView = stored;
+    } catch {}
+
+    function setCouponView(id, value) {
+      couponView[String(id)] = value;
+      try { localStorage.setItem(COUPON_VIEW_KEY, JSON.stringify(couponView)); }
+      catch (error) { console.warn('[JMC] 기프티콘 보기 상태 저장 실패:', error); }
+      couponPage = 1;
+      expandedCouponId = null;
+      renderMyCoupons();
+    }
+
+    function couponButton(label, onClick, primary = false) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.style.cssText = `
+        padding:9px 10px;border-radius:8px;cursor:pointer;font-size:12px;
+        font-weight:700;border:1px solid ${primary ? '#d8ba80' : '#526780'};
+        background:${primary ? '#d8ba80' : '#15283e'};
+        color:${primary ? '#172638' : '#eff5fb'};
+        touch-action:manipulation;
+      `;
+      button.addEventListener('click', onClick);
+      return button;
+    }
+
     function renderMyCoupons() {
       const container = $('jmc-my-coupons');
-
+      if (!container) return;
       container.replaceChildren();
 
-      const coupons = Array.isArray(state.coupons)
-        ? state.coupons
-        : [];
+      const coupons = Array.isArray(state.coupons) ? state.coupons : [];
+      const statusOf = coupon => couponView[String(coupon.id)] || 'active';
+      const groups = {
+        active: coupons.filter(c => statusOf(c) === 'active'),
+        archive: coupons.filter(c => statusOf(c) === 'archive'),
+        trash: coupons.filter(c => statusOf(c) === 'trash')
+      };
 
-      if (!coupons.length) {
+      // 페이지별 5개만 표시하며 쿠폰의 원본 배열·바코드는 변경하지 않는다.
+      const tabs = document.createElement('div');
+      tabs.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;';
+      for (const [key, label] of [
+        ['active', '보유'], ['archive', '보관함'], ['trash', '삭제함']
+      ]) {
+        const tab = couponButton(`${label} ${groups[key].length}`, () => {
+          couponTab = key;
+          couponPage = 1;
+          expandedCouponId = null;
+          renderMyCoupons();
+        }, couponTab === key);
+        tab.setAttribute('aria-pressed', String(couponTab === key));
+        tabs.append(tab);
+      }
+      container.append(tabs);
+
+      const info = document.createElement('p');
+      info.style.cssText = 'margin:5px 0 12px;color:#aabed4;font-size:11px;line-height:1.5;';
+      info.textContent = '쿠폰은 서버에 보관됩니다. 보관·삭제함 이동은 이 브라우저의 목록 표시만 변경합니다.';
+      container.append(info);
+
+      const selected = [...groups[couponTab]];
+      // 유효기간이 가까운 쿠폰을 먼저 보여준다. 날짜가 없으면 뒤쪽에 표시.
+      selected.sort((a,b) => {
+        const aTime = Date.parse(a.expires_at || '') || Infinity;
+        const bTime = Date.parse(b.expires_at || '') || Infinity;
+        return aTime - bTime;
+      });
+
+      if (!selected.length) {
         const empty = document.createElement('p');
-        empty.textContent =
-          '아직 지급받은 기프티콘이 없습니다.';
-        empty.style.color = '#a7b9ce';
-
+        empty.style.cssText = 'color:#a7b9ce;padding:18px 0;text-align:center;';
+        empty.textContent = couponTab === 'active'
+          ? '보유 중인 기프티콘이 없습니다.'
+          : couponTab === 'archive'
+            ? '보관함이 비어 있습니다.'
+            : '삭제함이 비어 있습니다.';
         container.append(empty);
         return;
       }
 
-      for (const coupon of coupons) {
+      const pages = Math.ceil(selected.length / COUPON_PAGE_SIZE);
+      couponPage = Math.min(Math.max(1, couponPage), pages);
+      const visible = selected.slice((couponPage - 1) * COUPON_PAGE_SIZE, couponPage * COUPON_PAGE_SIZE);
+
+      for (const coupon of visible) {
+        const id = String(coupon.id);
         const card = document.createElement('div');
-
         card.style.cssText = `
-          padding:15px;
-          margin:10px 0;
-          border:1px solid #52637a;
-          border-radius:12px;
-          background:#17283e;
-          overflow-wrap:anywhere;
+          padding:12px;margin:10px 0;border:1px solid #52637a;
+          border-radius:12px;background:#17283e;overflow-wrap:anywhere;
         `;
+        const summary = document.createElement('div');
+        summary.style.cssText = 'display:flex;gap:10px;align-items:center;';
+        const mini = document.createElement('div');
+        mini.style.cssText = `
+          width:54px;height:54px;min-width:54px;border-radius:9px;
+          border:1px solid #425975;background:#233951;
+          display:flex;align-items:center;justify-content:center;
+          overflow:hidden;font-size:27px;
+        `;
+        const hasImage = typeof coupon.image_data === 'string' &&
+          /^data:image\/(?:png|jpeg|webp);base64,/.test(coupon.image_data);
+        if (hasImage) {
+          const thumbnail = document.createElement('img');
+          thumbnail.src = coupon.image_data;
+          thumbnail.alt = '쿠폰 미리보기';
+          thumbnail.loading = 'lazy';
+          thumbnail.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#fff;';
+          mini.append(thumbnail);
+        } else mini.textContent = '🎟️';
 
-        const title = document.createElement('strong');
-        title.textContent =
-          `${coupon.brand || ''} · ${coupon.title || ''}`;
-
-        title.style.cssText =
-          'display:block;font-size:14px;color:#f5d69e;margin-bottom:12px';
-
-        card.append(title);
-
-        // 관리자가 등록한 실제 바코드 이미지
-        if (
-          typeof coupon.image_data === 'string' &&
-          /^data:image\/(?:png|jpeg|webp);base64,/.test(
-            coupon.image_data
-          )
-        ) {
-          const image = document.createElement('img');
-          image.src = coupon.image_data;
-          image.alt = '기프티콘 바코드';
-          image.style.cssText = `
-            display:block;
-            width:100%;
-            max-height:230px;
-            object-fit:contain;
-            background:#fff;
-            border-radius:8px;
-            margin-bottom:12px;
-          `;
-
-          card.append(image);
+        const body = document.createElement('div');
+        body.style.cssText = 'min-width:0;flex:1;';
+        const name = document.createElement('strong');
+        name.textContent = `${coupon.brand || ''} · ${coupon.title || ''}`.replace(/^ · | · $/g, '') || '기프티콘';
+        name.style.cssText = 'display:block;color:#f5d69e;font-size:13px;line-height:1.5;';
+        body.append(name);
+        if (coupon.expires_at) {
+          const date = new Date(coupon.expires_at);
+          if (!Number.isNaN(date.getTime())) {
+            const expiration = document.createElement('small');
+            expiration.textContent = `유효기간 ${date.toLocaleDateString('ko-KR')}` +
+              (date.getTime() < Date.now() ? ' · 만료' :
+                date.getTime() - Date.now() <= 7 * 86400000 ? ' · 만료 임박' : '');
+            expiration.style.cssText = 'display:block;color:#aebfd2;margin-top:3px;';
+            body.append(expiration);
+          }
         }
+        summary.append(mini, body);
+        card.append(summary);
 
-         // ========================================
-        // 기프티콘 이미지 저장
-        // ========================================
+        const buttons = document.createElement('div');
+        buttons.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;';
+        const expanded = expandedCouponId === id;
+        buttons.append(couponButton(expanded ? '상세 닫기' : '상세 / 바코드', () => {
+          expandedCouponId = expanded ? null : id;
+          renderMyCoupons();
+        }, true));
 
-        const hasCouponImage =
-          typeof coupon.image_data === 'string' &&
-          /^data:image\/(?:png|jpeg|webp);base64,/.test(
-            coupon.image_data
-          );
-
-        if (hasCouponImage) {
-          const saveButton = document.createElement('button');
-
-          saveButton.type = 'button';
-          saveButton.textContent = '📥 기프티콘 이미지 저장';
-
-          saveButton.style.cssText = `
-            width:100%;
-            padding:13px;
-            margin-top:10px;
-            border:0;
-            border-radius:9px;
-            background:#d9bb87;
-            color:#172638;
-            font-size:14px;
-            font-weight:800;
-            cursor:pointer;
-          `;
-
-          saveButton.onclick = async () => {
-            try {
-              const response = await fetch(
-                coupon.image_data
-              );
-
-              const blob = await response.blob();
-
-              const objectUrl =
-                URL.createObjectURL(blob);
-
-              const mimeType =
-                blob.type || 'image/png';
-
-              const extension =
-                mimeType.includes('jpeg')
-                  ? 'jpg'
-                  : mimeType.includes('webp')
-                    ? 'webp'
-                    : 'png';
-
-              const safeBrand = String(
-                coupon.brand || 'gift'
-              ).replace(/[\\/:*?"<>|]/g, '_');
-
-              const fileName =
-                `${safeBrand}_기프티콘_${coupon.id}.${extension}`;
-
-              const link = document.createElement('a');
-
-              link.href = objectUrl;
-              link.download = fileName;
-
-              document.body.appendChild(link);
-              link.click();
-              link.remove();
-
-              // 다운로드 처리 후 임시 URL 해제
-              setTimeout(() => {
-                URL.revokeObjectURL(objectUrl);
-              }, 30000);
-
-            } catch (error) {
-              console.error(
-                '[JMC] 기프티콘 이미지 저장 실패:',
-                error
-              );
-
-              showGiftDialog('error', '이미지를 저장하지 못했습니다.\n바코드 이미지를 길게 눌러 저장해 주세요.');
+        if (couponTab === 'active') {
+          buttons.append(couponButton('보관', () => setCouponView(id, 'archive')));
+          buttons.append(couponButton('삭제', () => {
+            if (confirm('이 기프티콘을 목록에서 숨기고 삭제함으로 이동할까요?\n서버의 기프티콘과 바코드는 삭제되지 않습니다.')) {
+              setCouponView(id, 'trash');
             }
-          };
-
-          card.append(saveButton);
-
+          }));
         } else {
-          // 이미지가 없는 쿠폰은 번호만 표시
-          const code = document.createElement('p');
+          buttons.append(couponButton('보유로 복구', () => setCouponView(id, 'active')));
+          if (couponTab === 'archive') {
+            buttons.append(couponButton('삭제함으로', () => {
+              if (confirm('이 기프티콘을 삭제함으로 이동할까요?')) setCouponView(id, 'trash');
+            }));
+          } else {
+            buttons.append(couponButton('보관함으로', () => setCouponView(id, 'archive')));
+          }
+        }
+        card.append(buttons);
 
-          code.textContent =
-            `쿠폰번호: ${coupon.coupon_code || ''}`;
-
-          code.style.cssText = `
-            color:#fff;
-            font-size:13px;
-            font-weight:700;
-            user-select:text;
-          `;
-
-          card.append(code);
+        if (expanded) {
+          const details = document.createElement('div');
+          details.style.cssText = 'margin-top:12px;padding-top:12px;border-top:1px solid #3b5068;';
+          if (hasImage) {
+            const image = document.createElement('img');
+            image.src = coupon.image_data;
+            image.alt = '기프티콘 바코드';
+            image.style.cssText = `
+              display:block;width:100%;max-height:330px;object-fit:contain;
+              background:#fff;border-radius:8px;margin-bottom:10px;
+            `;
+            details.append(image);
+            const save = couponButton('📥 기프티콘 이미지 저장', async () => {
+              try {
+                const response = await fetch(coupon.image_data);
+                const blob = await response.blob();
+                const objectUrl = URL.createObjectURL(blob);
+                const ext = blob.type.includes('jpeg') ? 'jpg' :
+                  blob.type.includes('webp') ? 'webp' : 'png';
+                const brand = String(coupon.brand || 'gift').replace(/[\\/:*?"<>|]/g, '_');
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = `${brand}_기프티콘_${id}.${ext}`;
+                document.body.append(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+              } catch (error) {
+                console.error('[JMC] 기프티콘 이미지 저장 실패:', error);
+                showGiftDialog('error', '이미지를 저장하지 못했습니다.\n바코드 이미지를 길게 눌러 저장해 주세요.');
+              }
+            }, true);
+            save.style.width = '100%';
+            details.append(save);
+          } else {
+            const code = document.createElement('p');
+            code.textContent = `쿠폰번호: ${coupon.coupon_code || ''}`;
+            code.style.cssText = 'color:#fff;font-size:13px;font-weight:700;user-select:text;';
+            details.append(code);
+          }
+          card.append(details);
         }
         container.append(card);
+      }
+
+      if (pages > 1) {
+        const pager = document.createElement('div');
+        pager.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:12px;margin:15px 0 0;';
+        const prev = couponButton('이전', () => { couponPage--; expandedCouponId = null; renderMyCoupons(); });
+        prev.disabled = couponPage <= 1;
+        prev.style.opacity = prev.disabled ? '.45' : '1';
+        const next = couponButton('다음', () => { couponPage++; expandedCouponId = null; renderMyCoupons(); });
+        next.disabled = couponPage >= pages;
+        next.style.opacity = next.disabled ? '.45' : '1';
+        const position = document.createElement('span');
+        position.textContent = `${couponPage} / ${pages}`;
+        position.style.color = '#dae6f4';
+        pager.append(prev, position, next);
+        container.append(pager);
       }
     }
     craftButton.onclick = () => {
