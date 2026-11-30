@@ -1,4 +1,4 @@
-// JMC Sendbee Gift Coupon Bulk Import v3
+// JMC Sendbee Gift Coupon Bulk Import v4 (code_hash NOT NULL fix)
 // Required packages: exceljs, multer, jszip
 // Keeps the existing gift-box reward logic unchanged.
 // A single coupon + single image can be matched automatically.
@@ -181,8 +181,12 @@ async function validateSchema(pool) {
         AND table_name = 'jmc_gift_coupons'`
   );
   const m = new Map(r.rows.map(x => [x.column_name, x]));
-  for (const name of ['id', 'brand', 'title', 'coupon_code', 'image_data', 'expires_at', 'status']) {
+  for (const name of ['id', 'brand', 'title', 'coupon_code', 'code_hash', 'image_data', 'expires_at', 'status']) {
     if (!m.has(name)) throw new Error('JMC 기존 쿠폰 테이블에 ' + name + ' 열이 없습니다.');
+  }
+  const hashColumn = m.get('code_hash');
+  if (!['text', 'character varying', 'character'].includes(hashColumn.data_type)) {
+    throw new Error('code_hash 열 자료형이 문자열이 아닙니다. 기존 기프티콘 저장 코드를 확인해야 합니다.');
   }
   const id = m.get('id');
   if (id.data_type !== 'uuid' && !id.column_default) {
@@ -265,6 +269,20 @@ export function mountSendbeeGiftImport(app, pool) {
         }
 
         const explicitUUID = await validateSchema(pool);
+        // Existing coupons must use the same SHA-256 code hashing scheme.
+        // Stop rather than silently mixing incompatible hash formats.
+        const existingHash = await pool.query(
+          `SELECT coupon_code, code_hash FROM jmc_gift_coupons
+            WHERE coupon_code IS NOT NULL AND code_hash IS NOT NULL LIMIT 1`
+        );
+        if (existingHash.rowCount) {
+          const sample = existingHash.rows[0];
+          const expectedHash = crypto.createHash('sha256')
+            .update(String(sample.coupon_code)).digest('hex');
+          if (String(sample.code_hash).toLowerCase() !== expectedHash) {
+            throw new Error('기존 code_hash 생성 방식이 SHA-256과 다릅니다. 기존 쿠폰 등록 모듈의 해시 규칙을 먼저 확인해야 합니다.');
+          }
+        }
         const db = await pool.connect();
         let inserted = 0, duplicate = 0;
         try {
@@ -278,10 +296,12 @@ export function mountSendbeeGiftImport(app, pool) {
               duplicate++;
               continue;
             }
-            const names = ['brand', 'title', 'coupon_code', 'image_data', 'expires_at', 'status'];
+            // code_hash is mandatory in the existing database schema.
+            const codeHash = crypto.createHash('sha256').update(r.code).digest('hex');
+            const names = ['brand', 'title', 'coupon_code', 'code_hash', 'image_data', 'expires_at', 'status'];
             const values = [
               r.brand.slice(0, 100), r.title.slice(0, 180), r.code,
-              r.image, r.expires, 'unused'
+              codeHash, r.image, r.expires, 'unused'
             ];
             if (explicitUUID) {
               names.unshift('id');
