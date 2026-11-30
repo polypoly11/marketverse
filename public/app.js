@@ -2445,15 +2445,22 @@ const npcMobileStyle=document.createElement('style');
 npcMobileStyle.textContent=`
   @media (max-width:980px), (pointer:coarse) {
     #jmc-npc-mode-panel button {
+      box-sizing:border-box !important;
+      width:max-content !important;
       min-width:0 !important;
-      max-width:135px !important;
-      padding:5px 7px !important;
+      max-width:calc(100vw - 16px) !important;
+      padding:6px 9px !important;
       font-size:9px !important;
       line-height:1.3 !important;
       border-radius:7px !important;
-      white-space:normal !important;
+      white-space:nowrap !important;
+      overflow-wrap:normal !important;
+      word-break:keep-all !important;
       text-align:center !important;
-      overflow-wrap:break-word !important;
+    }
+    /* 관전모드 변신 대기 중에만 고래 HP 안내창 숨김 */
+    #scene.jmc-npc-transforming #jmc-boss-hp-hud {
+      display:none !important;
     }
     /* 모바일 기프티콘 알림바: 관전모드 버튼과 동일한 크기 규칙 */
     #jmc-gift-stock-bar {
@@ -2508,10 +2515,16 @@ async function refreshJmcGiftStockBar(){
 void refreshJmcGiftStockBar();
 setInterval(refreshJmcGiftStockBar,15000);
 
+let npcAwaitingTransformAck=false;
+
 function updateNpcUi() {
   const canUse=Boolean(profile) && !defeated && !reentryRequired &&
     socket?.readyState===WebSocket.OPEN && $('profile-modal').hidden;
   npcModePanel.style.display=canUse?'flex':'none';
+  sceneEl.classList.toggle(
+    'jmc-npc-transforming',
+    npcAwaitingTransformAck || npcPendingMode==='npc'
+  );
   const currentServerNow=Date.now()+npcServerOffset;
   const remaining=Math.max(0,Math.ceil((npcTransitionEndsAt-currentServerNow)/1000));
   const cooldownSeconds=Math.max(0,Math.ceil((npcCooldownEndsAt-currentServerNow)/1000));
@@ -2543,11 +2556,24 @@ if(npcPendingMode) {
 npcModeButton.addEventListener('click',()=>{
   if(npcPendingMode || defeated || reentryRequired || !profile ||
      (npcMode==='combat' && Date.now()+npcServerOffset<npcCooldownEndsAt))return;
+  // 모바일에서 전환 버튼을 누른 순간 HP 안내창을 먼저 숨긴다.
+  if(npcMode==='combat') {
+    npcAwaitingTransformAck=true;
+    sceneEl.classList.add('jmc-npc-transforming');
+    // 요청 응답이 없더라도 숨김 상태가 영구 유지되지 않도록 한다.
+    setTimeout(()=>{
+      if(npcAwaitingTransformAck) {
+        npcAwaitingTransformAck=false;
+        updateNpcUi();
+      }
+    },3000);
+  }
   send({type:'npc_mode_request',mode:npcMode==='npc'?'combat':'npc'});
   npcModeButton.disabled=true;
 });
 
 function applyNpcModeState(m) {
+  npcAwaitingTransformAck=false;
   npcMode=m.mode==='npc'?'npc':'combat';
   npcPendingMode=m.pendingMode==='npc'||m.pendingMode==='combat'
     ?m.pendingMode:null;
