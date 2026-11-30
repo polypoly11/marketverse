@@ -1717,6 +1717,24 @@ function updateMagicCollisions() {
 
     magicShots.splice(i, 1);
 
+    // 실드 활성 상태: 기본 마법 공격(A)도 10초 동안 모두 방어한다.
+    // 미사일과 동일한 서버측 판정을 사용하며 실드 지속시간은 차감하지 않는다.
+    if (shieldSystem.blockMissile(target)) {
+      broadcast({
+        type: 'magic_hit',
+        shotId: shot.id,
+        targetId: target.id,
+        x: impactX,
+        y: shot.y,
+        z: impactZ,
+        dirX: shot.dirX,
+        dirZ: shot.dirZ,
+        hp: target.hp,
+        shielded: true
+      });
+      continue;
+    }
+
     target.hp = Math.max(
       0,
       target.hp - 1
