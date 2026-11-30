@@ -5189,31 +5189,39 @@ function castMagic(){
   send({type:'magic'});
 }
 
-function createBitcoinMagicTexture(){
+function createAnimalMagicTexture(animalId){
+  // 기본 동물 10종의 A키 마법탄 얼굴 표시만 변경.
+  // 이치고/마인부우 전용 공격과 전투 판정은 기존 로직 유지.
+  const animalFaces = {
+    seal:'🦭', dog:'🐶', rabbit:'🐰', bear:'🐻',
+    penguin:'🐧', hamster:'🐹', lion:'🦁', tiger:'🐯',
+    koala:'🐨', raccoon:'🦝'
+  };
+  const face = animalFaces[animalId] || '₿';
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
-
   const ctx = canvas.getContext('2d');
 
-  ctx.clearRect(0,0,256,256);
-
-  ctx.fillStyle = '#f7931a';
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.fillStyle = 'rgba(18, 35, 54, 0.92)';
   ctx.beginPath();
-  ctx.arc(128,128,118,0,Math.PI*2);
+  ctx.arc(128, 128, 117, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = '#ffd27a';
   ctx.lineWidth = 8;
   ctx.beginPath();
-  ctx.arc(128,128,101,0,Math.PI*2);
+  ctx.arc(128, 128, 106, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 150px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('₿',128,136);
+  ctx.font = face === '₿'
+    ? 'bold 150px Arial'
+    : '176px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(face, 128, 134);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -5336,9 +5344,9 @@ function spawnRemoteMagic(m){
   core.rotation.z = Math.PI / 2;
 
   const frontLogo = new THREE.Mesh(
-    new THREE.PlaneGeometry(.34,.34),
+    new THREE.PlaneGeometry(.46,.46),
     new THREE.MeshBasicMaterial({
-      map:createBitcoinMagicTexture(),
+      map:createAnimalMagicTexture(m.animal),
       transparent:true,
       depthWrite:false
     })
@@ -5346,9 +5354,9 @@ function spawnRemoteMagic(m){
   frontLogo.position.z = .045;
 
   const backLogo = new THREE.Mesh(
-    new THREE.PlaneGeometry(.34,.34),
+    new THREE.PlaneGeometry(.46,.46),
     new THREE.MeshBasicMaterial({
-      map:createBitcoinMagicTexture(),
+      map:createAnimalMagicTexture(m.animal),
       transparent:true,
       depthWrite:false
     })
