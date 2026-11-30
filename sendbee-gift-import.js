@@ -127,7 +127,28 @@ export function mountSendbeeGiftImport(app,pool){
       const spreadsheet=req.files?.spreadsheet?.[0]?.buffer;
       const zip=req.files?.images?.[0]?.buffer;
       if(!spreadsheet||!zip)throw new Error('xlsx와 이미지 ZIP을 모두 선택해주세요.');
-      const [rows,images]=await Promise.all([parseRows(spreadsheet),extractImages(zip)]);
+      
+let rows;
+let images;
+
+try {
+  rows = await parseRows(spreadsheet);
+} catch (error) {
+  throw new Error(
+    '엑셀 파일 분석 실패: ' + error.message +
+    ' / 엑셀 암호를 완전히 해제했는지 확인하세요.'
+  );
+}
+
+try {
+  images = await extractImages(zip);
+} catch (error) {
+  throw new Error(
+    '이미지 ZIP 분석 실패: ' + error.message +
+    ' / 암호 없는 정상 ZIP인지 확인하세요.'
+  );
+}
+
       const missing=[];const mapped=[];const used=new Set();
       for(const r of rows){
         const key=stem(r.imageFile||r.code);
