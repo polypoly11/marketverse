@@ -4675,7 +4675,13 @@ function alignIchigoLabelsToScreenCenter(avatar){
 
   camera.updateMatrixWorld(true);
   avatar.updateMatrixWorld(true);
-  const screenCenterX=head.getWorldPosition(ichigoLabelCenterTmp).project(camera).x;
+  // 실화면 기준 시각적 중심 보정. 기존 머리 뼈 기준이 모델 메시 중심보다
+  // 약 29px 왼쪽에 있어 HP바/닉네임이 지속적으로 왼쪽에 표시되던 문제 수정.
+  // CSS 픽셀을 정규화 화면 좌표(NDC)로 변환하므로 화면 크기에 관계없이 일관됨.
+  const ICHIGO_LABEL_RIGHT_OFFSET_PX = 29;
+  const viewportWidth = Math.max(1, renderer.domElement.clientWidth || renderer.domElement.width);
+  const screenCenterX = head.getWorldPosition(ichigoLabelCenterTmp).project(camera).x
+    + (2 * ICHIGO_LABEL_RIGHT_OFFSET_PX / viewportWidth);
   if(!Number.isFinite(screenCenterX))return;
   ichigoLabelCameraRight.setFromMatrixColumn(camera.matrixWorld,0).normalize();
   const perspective=Math.tan(THREE.MathUtils.degToRad(camera.fov)*.5)*camera.aspect;
