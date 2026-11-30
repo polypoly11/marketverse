@@ -415,15 +415,28 @@ export function installMissileClient({
   // 잔상이 나타날 수 있어, 재고 표시를 문서 좌표에 고정한다.
   // PC의 기존 fixed 동작은 유지한다.
   let inventoryPositionRaf = 0;
-  function positionInventory() {
-    const item = document.getElementById('jmc-inventory-toggle');
-    if (!item || !item.getClientRects().length) {
-      if (indicator.style.display !== 'none') indicator.style.display = 'none';
+function positionInventory() {
+    const isMobile = window.matchMedia(
+      '(max-width:980px), (pointer:coarse)'
+    ).matches;
+
+    // 모바일에서는 index.html이 미사일 충전칸 위치를 관리한다.
+    // 게스트 설정창을 열었다 닫아도 display:none 상태가 남지 않도록 복구한다.
+    if (isMobile) {
+      if (indicator.style.display === 'none') {
+        indicator.style.display = 'block';
+      }
       return;
     }
-    // 모바일 재고 HUD는 index.html의 단일 ITEM-앵커 배치 스크립트가 관리한다.
-    // 두 위치 관리자 간 충돌로 발생하는 위치 튐과 깜빡임을 방지한다.
-    if (window.matchMedia('(max-width:980px), (pointer:coarse)').matches) return;
+
+    const item = document.getElementById('jmc-inventory-toggle');
+
+    if (!item || !item.getClientRects().length) {
+      if (indicator.style.display !== 'none') {
+        indicator.style.display = 'none';
+      }
+      return;
+    }
     const r = item.getBoundingClientRect();
     const mobile = false;
     const newPosition = mobile ? 'absolute' : 'fixed';
