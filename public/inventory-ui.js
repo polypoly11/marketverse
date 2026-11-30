@@ -187,61 +187,88 @@
       return window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
     }
 
+    // 모바일에서는 숨긴 HP의 DOM 좌표를 절대 참조하지 않는다.
+    // ITEM을 게임 화면의 상단에 고정하면 미사일/실드가 ITEM을 따라간다.
+    // CSS important 위치를 사용해 외부 index.html 위치 스크립트와 경쟁하지 않는다.
+    let mobileAnchor = null;
+    let mobileAnchorViewport = '';
     function alignInventoryToHp() {
-      const hp = $('jmc-hp-hud');
       const mobile = isMobile();
       const gap = mobile ? 4 : 8;
       const buttonHeight = mobile ? 42 : 72;
-      const rect = hp?.getBoundingClientRect();
+      const hp = $('jmc-hp-hud');
+      const scene = $('scene');
+      const rect = mobile
+        ? scene?.getBoundingClientRect()
+        : hp?.getBoundingClientRect();
 
-      // HP바가 아직 렌더링되지 않았을 때도 버튼이 사라지지 않도록 처리.
-      const left = rect ? rect.left : 12;
-      const top = rect ? rect.bottom + gap : 220;
-      const width = rect && rect.width > 0 ? rect.width : (mobile ? 52 : 62);
+      let left, top, width;
+      if (mobile) {
+        // 조이스틱을 움직일 때 주소창 높이·scroll에 따라 좌표가 튀는 것을 방지.
+        const viewportKey = `${window.innerWidth}`;
+        if (!mobileAnchor || mobileAnchorViewport !== viewportKey) {
+          const sceneLeft = rect && Number.isFinite(rect.left) ? rect.left : 0;
+          const sceneTop = rect && Number.isFinite(rect.top) ? rect.top : 0;
+          mobileAnchor = {
+            left: Math.max(8, Math.round(sceneLeft + 8)),
+            top: Math.max(8, Math.round(sceneTop + 8))
+          };
+          mobileAnchorViewport = viewportKey;
+        }
+        left = mobileAnchor.left;
+        top = mobileAnchor.top;
+        width = 52;
+      } else {
+        mobileAnchor = null;
+        mobileAnchorViewport = '';
+        left = rect ? rect.left : 12;
+        top = rect ? rect.bottom + gap : 220;
+        width = rect && rect.width > 0 ? rect.width : 62;
+      }
 
-      toggle.style.left = `${Math.max(0, left)}px`;
-      toggle.style.top = `${Math.max(0, top)}px`;
-      toggle.style.width = `${width}px`;
-      toggle.style.height = `${buttonHeight}px`;
-      toggle.style.minHeight = `${buttonHeight}px`;
-      toggle.style.padding = mobile ? '3px 2px' : '5px 2px';
+      // 이미 동일한 위치면 스타일을 다시 쓰지 않는다 (깜빡임 및 layout 최소화).
+      const set = (prop,value,priority='') => {
+        if (toggle.style.getPropertyValue(prop) !== value ||
+            toggle.style.getPropertyPriority(prop) !== priority) {
+          toggle.style.setProperty(prop,value,priority);
+        }
+      };
+      const priority = mobile ? 'important' : '';
+      set('left',`${Math.max(0,Math.round(left))}px`,priority);
+      set('top',`${Math.max(0,Math.round(top))}px`,priority);
+      set('width',`${width}px`,priority);
+      set('height',`${buttonHeight}px`,priority);
+      set('min-height',`${buttonHeight}px`,priority);
+      set('padding',mobile?'3px 2px':'5px 2px',priority);
 
-      // 아이폰 Safari 주소창/노치 변화에도 패널이 화면 안에 머물도록 처리.
       if (mobile) {
         const viewport = window.visualViewport;
         const vw = viewport?.width || window.innerWidth;
         const vh = viewport?.height || window.innerHeight;
-        panel.style.width = `${Math.max(240, Math.min(350, vw - 16))}px`;
-        panel.style.left = `${Math.max(8, (vw - Math.min(350, vw - 16)) / 2)}px`;
-        panel.style.top = `${Math.max(8, (vh - Math.min(vh - 32, 580)) / 2)}px`;
-        panel.style.maxHeight = `${Math.max(180, vh - 32)}px`;
+        const panelWidth = Math.max(240, Math.min(350,vw-16));
+        panel.style.width = `${panelWidth}px`;
+        panel.style.left = `${Math.max(8,(vw-panelWidth)/2)}px`;
+        panel.style.top = `${Math.max(8,(vh-Math.min(vh-32,580))/2)}px`;
+        panel.style.maxHeight = `${Math.max(180,vh-32)}px`;
         panel.style.overflowY = 'auto';
         return;
       }
 
-      // 데스크톱 패널은 기존 위치 계산 유지.
-      const panelWidth = Math.min(350, window.innerWidth - 20);
+      // PC 위치/패널 동작은 기존 규칙 유지.
+      const panelWidth = Math.min(350,window.innerWidth-20);
       const belowTop = top + buttonHeight + gap;
-      const roomBelow = window.innerHeight - belowTop;
-      const panelLeft = Math.min(Math.max(8, left), Math.max(8, window.innerWidth-panelWidth-8));
+      const panelLeft = Math.min(Math.max(8,left),Math.max(8,window.innerWidth-panelWidth-8));
       panel.style.width = `${panelWidth}px`;
       panel.style.left = `${panelLeft}px`;
-
-      // 아래 공간이 부족하면 HP바 오른쪽에서 열기.
-      if (mobile && roomBelow < 210 && rect) {
-        const sideLeft = Math.min(Math.max(8, rect.right + 8), Math.max(8, window.innerWidth-panelWidth-8));
-        const sideTop = Math.max(8, Math.min(rect.top, window.innerHeight-140));
-        panel.style.left = `${sideLeft}px`;
-        panel.style.top = `${sideTop}px`;
-      } else {
-        panel.style.top = `${Math.max(8,belowTop)}px`;
-      }
-      const panelTop = Number.parseFloat(panel.style.top) || 8;
-      panel.style.maxHeight = `${Math.max(100, window.innerHeight-panelTop-8)}px`;
+      panel.style.top = `${Math.max(8,belowTop)}px`;
+      const panelTop = Number.parseFloat(panel.style.top)||8;
+      panel.style.maxHeight = `${Math.max(100,window.innerHeight-panelTop-8)}px`;
     }
 
     let alignmentPending = false;
     function refreshInventoryPosition() {
+      // 조이스틱 드래그 중에는 브라우저 뷰포트 변동을 레이아웃에 반영하지 않는다.
+      if (isMobile() && document.documentElement.classList.contains('jmc-joystick-active')) return;
       if (alignmentPending) return;
       alignmentPending = true;
       requestAnimationFrame(() => {
