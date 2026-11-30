@@ -1145,56 +1145,6 @@ html body.jmc-compact-header #jmc-header-help {
       font: 12px/1.6 Arial, sans-serif;
     }
   </style>
-  
-<!-- JMC 경제 캘린더 가로폭 및 스크롤 개선 -->
-<style>
-  /* 경제 캘린더 외부 영역 */
-  #econ-panel .econ-frame {
-    display: block !important;
-    width: 100% !important;
-    height: 540px !important;
-    max-height: 540px !important;
-
-    overflow-x: auto !important;
-    overflow-y: auto !important;
-
-    border-radius: 10px;
-    background: #ffffff;
-
-    scrollbar-width: auto;
-    scrollbar-color: #8193a8 #e5eaf0;
-  }
-
-  /* 캘린더 내부 표가 지나치게 좁아지는 현상 방지 */
-  #econ-panel #investing-calendar {
-    display: block !important;
-
-    width: 850px !important;
-    min-width: 850px !important;
-    max-width: none !important;
-
-    height: 900px !important;
-    min-height: 900px !important;
-
-    border: 0 !important;
-  }
-
-  /* 스크롤바 디자인 */
-  #econ-panel .econ-frame::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  #econ-panel .econ-frame::-webkit-scrollbar-thumb {
-    background: #8193a8;
-    border-radius: 8px;
-  }
-
-  #econ-panel .econ-frame::-webkit-scrollbar-track {
-    background: #e5eaf0;
-  }
-</style>
-
 </head>
 
 <body>
@@ -1360,6 +1310,11 @@ html body.jmc-compact-header #jmc-header-help {
             <a href="https://markettrace.ai/perpetuals/liquidation-heatmap" target="_blank" rel="noopener noreferrer">MarketTrace에서 직접 확인하기</a>
           </div>
         </div>
+        <p class="mt-map-note">
+          MarketTrace 제공 BTC 청산 히트맵 이미지입니다. 이미지를 누르면 원본 인터랙티브 차트로 이동합니다.
+          60초마다 새 이미지를 요청하지만, 실제 데이터 갱신은 제공사 정책에 따릅니다.
+          <a href="https://markettrace.ai/perpetuals/liquidation-heatmap" target="_blank" rel="noopener noreferrer">원본 사이트</a>
+        </p>
       </section>
 
       <!-- 경제 캘린더: PC에만 표시 -->
@@ -1386,28 +1341,6 @@ html body.jmc-compact-header #jmc-header-help {
             scrolling="yes"
           ></iframe>
         </div>
-
-        <p class="econ-credit">
-          Real Time Economic Calendar provided by
-          <a
-            href="https://www.investing.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >Investing.com</a>.
-        </p>
-
-        <p class="econ-note" id="econ-note">
-          공식 위젯의 표시 여부와 필터 동작은 제공사 설정에 따릅니다.
-        </p>
-
-        <a
-          class="econ-link"
-          href="https://www.investing.com/webmaster-tools/economic-calendar"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          공식 위젯 설정 열기 ↗
-        </a>
 
       </section>
 
