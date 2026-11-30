@@ -64,10 +64,6 @@ export function installMissileClient({
     cursor:help;
     box-shadow:0 5px 18px rgba(0,0,0,.28);
     overflow:hidden;
-    transform: translateZ(0);
-backface-visibility: hidden;
--webkit-backface-visibility: hidden;
-contain: layout paint;
   `;
 
   // 기존 마우스 오버 안내 설명 그대로 유지
@@ -415,29 +411,60 @@ contain: layout paint;
 
   updateMissileBorder();
 
+  // 모바일 Safari에서는 fixed 요소를 3D 캔버스 위에 반복 재배치하면
+  // 잔상이 나타날 수 있어, 재고 표시를 문서 좌표에 고정한다.
+  // PC의 기존 fixed 동작은 유지한다.
+  let inventoryPositionRaf = 0;
   function positionInventory() {
-    const item = document.getElementById(
-      'jmc-inventory-toggle'
-    );
-
-    if (
-      !item ||
-      !item.getClientRects().length
-    ) {
-      indicator.style.display = 'none';
+    const item = document.getElementById('jmc-inventory-toggle');
+    if (!item || !item.getClientRects().length) {
+      if (indicator.style.display !== 'none') indicator.style.display = 'none';
       return;
     }
-
     const r = item.getBoundingClientRect();
-
-    indicator.style.display = 'block';
-    indicator.style.left = `${r.left}px`;
-    indicator.style.top = `${r.bottom + 6}px`;
-    indicator.style.width = `${r.width}px`;
+    const mobile = window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+    const newPosition = mobile ? 'absolute' : 'fixed';
+    const left = Math.round(r.left + (mobile ? window.scrollX : 0));
+    const top = Math.round(r.bottom + 6 + (mobile ? window.scrollY : 0));
+    const width = Math.round(r.width);
+    if (indicator.style.position !== newPosition) indicator.style.position = newPosition;
+    if (indicator.style.left !== `${left}px`) indicator.style.left = `${left}px`;
+    if (indicator.style.top !== `${top}px`) indicator.style.top = `${top}px`;
+    if (indicator.style.width !== `${width}px`) indicator.style.width = `${width}px`;
+    if (indicator.style.display !== 'block') indicator.style.display = 'block';
   }
-
+  function scheduleInventoryPosition() {
+    if (inventoryPositionRaf) return;
+    inventoryPositionRaf = requestAnimationFrame(() => {
+      inventoryPositionRaf = 0;
+      positionInventory();
+    });
+  }
   positionInventory();
-  setInterval(positionInventory, 300);
+  window.addEventListener('resize', scheduleInventoryPosition, {passive:true});
+  window.addEventListener('scroll', scheduleInventoryPosition, {passive:true});
+  window.addEventListener('orientationchange', scheduleInventoryPosition);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', scheduleInventoryPosition, {passive:true});
+  }
+  if (window.ResizeObserver) {
+    const invResizeObserver = new ResizeObserver(scheduleInventoryPosition);
+    invResizeObserver.observe(sceneEl);
+    const invAnchor = document.getElementById('jmc-inventory-toggle');
+    if (invAnchor) invResizeObserver.observe(invAnchor);
+  }
+  // 인벤토리 버튼이 뒤늦게 생성되는 경우에도 위치 표시를 시작한다.
+  if (window.MutationObserver) {
+    const invCreationObserver = new MutationObserver(() => {
+      if (document.getElementById('jmc-inventory-toggle')) {
+        scheduleInventoryPosition();
+        invCreationObserver.disconnect();
+      }
+    });
+    if (!document.getElementById('jmc-inventory-toggle')) {
+      invCreationObserver.observe(sceneEl, {childList:true, subtree:true});
+    }
+  }
 
   // ========================================
   // 조준 표시
@@ -538,7 +565,7 @@ contain: layout paint;
   );
 
   mobileButton.style.cssText = `
-    position:fixed;
+    position:absolute;
     z-index:45;
     width:48px;
     height:48px;
@@ -555,83 +582,77 @@ contain: layout paint;
     touch-action:none;
     user-select:none;
     cursor:pointer;
-    transform: translateZ(0);
-backface-visibility: hidden;
--webkit-backface-visibility: hidden;
-contain: layout paint;
--webkit-tap-highlight-color: transparent;
+    -webkit-tap-highlight-color: transparent;
   `;
 
-  document.body.appendChild(mobileButton);
+  // 다른 조작키와 동일한 #scene 안에 위치시켜 모바일 WebGL 합성 잔상을 방지.
+  sceneEl.appendChild(mobileButton);
 
   const mobileMedia = window.matchMedia(
     '(max-width:980px), (pointer:coarse)'
   );
 
+  // 미사일 버튼 위치는 #scene 내부 좌표로 계산한다.
+  // 고정(fixed) 레이어의 300ms 반복 이동을 제거해 잔상을 방지한다.
+  let mobilePositionRaf = 0;
   function positionMobileButton() {
-    const bar = document.getElementById(
-      'mobile-actions'
-    );
-
-    if (
-      !mobileMedia.matches ||
-      !bar ||
-      !bar.getClientRects().length
-    ) {
-      mobileButton.style.display = 'none';
+    const bar = document.getElementById('mobile-actions');
+    if (!mobileMedia.matches || !bar || !bar.getClientRects().length ||
+        !sceneEl.getClientRects().length) {
+      if (mobileButton.style.display !== 'none') mobileButton.style.display = 'none';
       return;
     }
-
     const r = bar.getBoundingClientRect();
-
-    if (!r.width || !r.height) {
-      mobileButton.style.display = 'none';
+    const sceneRect = sceneEl.getBoundingClientRect();
+    if (!r.width || !r.height || !sceneRect.width) {
+      if (mobileButton.style.display !== 'none') mobileButton.style.display = 'none';
       return;
     }
-
     const size = 48;
     const gap = 12;
-
-    let x = Math.max(
-      8,
-      Math.min(
-        window.innerWidth - size - 8,
-        r.left + (r.width - size) / 2
-      )
-    );
-
-    let y = r.top - size - gap;
-
+    let x = Math.max(8, Math.min(
+      sceneRect.width - size - 8,
+      r.left - sceneRect.left + (r.width - size) / 2
+    ));
+    let y = r.top - sceneRect.top - size - gap;
     if (y < 8) {
-      x = Math.max(
-        8,
-        r.left - size - gap
-      );
-
-      y = Math.max(
-        8,
-        r.top + (r.height - size) / 2
-      );
+      x = Math.max(8, r.left - sceneRect.left - size - gap);
+      y = Math.max(8, r.top - sceneRect.top + (r.height - size) / 2);
     }
-
-    mobileButton.style.left = `${x}px`;
-    mobileButton.style.top = `${y}px`;
-    mobileButton.style.display = 'flex';
+    const left = `${Math.round(x)}px`;
+    const top = `${Math.round(y)}px`;
+    if (mobileButton.style.left !== left) mobileButton.style.left = left;
+    if (mobileButton.style.top !== top) mobileButton.style.top = top;
+    if (mobileButton.style.display !== 'flex') mobileButton.style.display = 'flex';
   }
-
+  function scheduleMobileButtonPosition() {
+    if (mobilePositionRaf) return;
+    mobilePositionRaf = requestAnimationFrame(() => {
+      mobilePositionRaf = 0;
+      positionMobileButton();
+    });
+  }
   positionMobileButton();
-
-  window.addEventListener(
-    'resize',
-    positionMobileButton
-  );
-
-  window.addEventListener(
-    'orientationchange',
-    positionMobileButton
-  );
-
-  setInterval(positionMobileButton, 300);
+  window.addEventListener('resize', scheduleMobileButtonPosition, {passive:true});
+  window.addEventListener('orientationchange', scheduleMobileButtonPosition);
+  if (mobileMedia.addEventListener) {
+    mobileMedia.addEventListener('change', scheduleMobileButtonPosition);
+  }
+  if (window.ResizeObserver) {
+    const mobileResizeObserver = new ResizeObserver(scheduleMobileButtonPosition);
+    mobileResizeObserver.observe(sceneEl);
+    const mobileBar = document.getElementById('mobile-actions');
+    if (mobileBar) mobileResizeObserver.observe(mobileBar);
+  }
+  // 채팅 패널의 확장·축소 시 mobile-actions 위치가 변하므로 재계산.
+  if (window.MutationObserver) {
+    const mobileLayoutObserver = new MutationObserver(scheduleMobileButtonPosition);
+    mobileLayoutObserver.observe(sceneEl, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'hidden']
+    });
+  }
 
   // ========================================
   // 조준 가능한 대상 검색
@@ -1034,6 +1055,7 @@ contain: layout paint;
     'pointerdown',
     e => {
       e.preventDefault();
+      e.stopPropagation();
 
       mobileButton.setPointerCapture(
         e.pointerId
@@ -1047,6 +1069,7 @@ contain: layout paint;
     'pointerup',
     e => {
       e.preventDefault();
+      e.stopPropagation();
       release();
     }
   );
