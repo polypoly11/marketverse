@@ -264,7 +264,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
     const mobile=window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
     const hp=document.getElementById('jmc-hp-hud');
     if (hp) {
-      const desired=mobile?'84px':'118px';
+      const desired=mobile?'84px':'155px';
       if (hp.style.getPropertyValue('height')!==desired ||
           hp.style.getPropertyPriority('height')!=='important') {
         hp.style.setProperty('height',desired,'important');
@@ -272,6 +272,24 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
         hp.style.setProperty('max-height',desired,'important');
         hp.style.setProperty('gap',mobile?'2px':'5px','important');
         hp.style.setProperty('padding',mobile?'5px 3px':'7px 4px','important');
+      }
+      // HP 컨테이너만 축소하면 기존 게이지의 min-height:65px 때문에
+      // 초록색 게이지가 외곽을 뚫고 나온다. 내부 레이아웃도 함께 제한한다.
+      const hpLabel=hp.firstElementChild;
+      const hpText=document.getElementById('jmc-hp-text');
+      const hpTrack=document.getElementById('jmc-hp-fill')?.parentElement;
+      if (hpLabel) {
+        hpLabel.style.setProperty('flex','0 0 auto','important');
+      }
+      if (hpText) {
+        hpText.style.setProperty('flex','0 0 auto','important');
+      }
+      if (hpTrack) {
+        hpTrack.style.setProperty('min-height','0px','important');
+        hpTrack.style.setProperty('flex','1 1 0px','important');
+        hpTrack.style.setProperty('max-height','100%','important');
+        hpTrack.style.setProperty('box-sizing','border-box','important');
+        hpTrack.style.setProperty('overflow','hidden','important');
       }
     }
     const missileIndicator=document.getElementById('jmc-missile-inventory');
