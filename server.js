@@ -396,6 +396,38 @@ if (process.env.DATABASE_URL) {
   `);
 }
 
+// 운영자 공지 보관: Railway 재배포 후에도 PostgreSQL에 유지된다.
+if (pvpPool) {
+  await pvpPool.query(`
+    CREATE TABLE IF NOT EXISTS jmc_site_notices (
+      id TEXT PRIMARY KEY,
+      message TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+}
+
+// 이용자 공개 조회 API: 관리자 인증 없이 최근 공지 10건을 읽는다.
+app.get('/api/notices', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!pvpPool) {
+    return res.status(503).json({ error: '공지 저장소가 연결되지 않았습니다.' });
+  }
+  try {
+    const result = await pvpPool.query(`
+      SELECT id, message, created_at
+      FROM jmc_site_notices
+      ORDER BY created_at DESC, id DESC
+      LIMIT 10
+    `);
+    res.json({ ok: true, notices: result.rows });
+  } catch (error) {
+    console.error('[NOTICE] 공지 조회 실패:', error);
+    res.status(500).json({ error: '공지사항을 불러오지 못했습니다.' });
+  }
+});
+
 async function recordPvpKill(attackerSub,victimSub) {
   if (
     !pvpPool ||
@@ -511,7 +543,8 @@ mountAdmin(app, {
   visitorStats,
   missileSystem,
   googleAuth,
-  shieldSystem
+  shieldSystem,
+  noticePool: pvpPool
 });
 
 // 센드비 PIN 쿠폰 일괄 등록 및 재고 조회 API
