@@ -100,7 +100,7 @@
 
     document.body.append(toggle, panel);
 
-    // 모바일: 가방 이모지 없이 ITEM / 숫자 2줄.
+    // 모바일: 가방 이모지 없이 인벤토리 / 숫자 2줄.
     // PC: 가방 아이콘 포함. 모바일 버튼은 정확히 42px 높이.
     const style = document.createElement('style');
     style.textContent = `
@@ -127,9 +127,11 @@
         display:block;
         height:12px;
         line-height:12px;
-        font-size:10px;
+        font-size:12px;
         font-weight:800;
-        letter-spacing:.4px;
+        letter-spacing:0;
+        white-space:nowrap;
+        text-align:center;
         color:#f5cf87;
       }
       #jmc-inventory-toggle .jmc-item-count {
@@ -144,7 +146,7 @@
       @media (max-width:980px), (pointer:coarse) {
         #jmc-inventory-toggle .jmc-item-icon { display:none !important; }
         #jmc-inventory-toggle .jmc-item-content { gap:2px; }
-        #jmc-inventory-toggle .jmc-item-label { font-size:10px; }
+        #jmc-inventory-toggle .jmc-item-label { font-size:10px; letter-spacing:-.25px; }
         #jmc-inventory-toggle .jmc-item-count { font-size:15px; }
       }
     `;
@@ -387,11 +389,11 @@
       const count = Math.max(0,Math.floor(Number(state.count)||0));
       const enabled = state.enabled === true;
 
-      // 깨진 중복 템플릿을 제거한 단일 ITEM 버튼 구조.
+      // 깨진 중복 템플릿을 제거한 단일 인벤토리 버튼 구조.
       toggle.innerHTML = `
         <span class="jmc-item-content">
           <span class="jmc-item-icon" aria-hidden="true">🎒</span>
-          <span class="jmc-item-label">ITEM</span>
+          <span class="jmc-item-label">인벤토리</span>
           <strong class="jmc-item-count">${count}</strong>
         </span>
       `;
