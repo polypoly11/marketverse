@@ -4335,6 +4335,276 @@ transform: translate(-50%, -50%) !important;
 }
 </style>
 
+
+<!-- 모바일 LIVE / 접속자 상태바 디자인 최종 보정 (20261130) -->
+<style id="jmc-mobile-premium-presence-bar-20261130">
+@media screen and (max-width:980px), (pointer:coarse) {
+  /* 기존 헤더 기능은 유지하고 첫 줄의 공간 배분만 다시 정렬 */
+  html body > header .top,
+  html body.jmc-compact-header > header .top {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) !important;
+    grid-template-areas:
+      "status status rename"
+      "account google tools"
+      "note note note" !important;
+    column-gap: 8px !important;
+    row-gap: 8px !important;
+    align-items: center !important;
+  }
+
+  /* LIVE + 접속자 수를 하나의 정돈된 글래스 상태바로 표시 */
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {
+    grid-area: status !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+    gap: 9px !important;
+    border: 1px solid rgba(133,166,190,.30) !important;
+    border-radius: 10px !important;
+    background: linear-gradient(115deg,rgba(25,48,69,.96),rgba(11,26,43,.93)) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 5px 16px rgba(0,0,0,.13) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+  }
+
+  html body > header #jmc-live-status > .live,
+  html body.jmc-compact-header > header #jmc-live-status > .live {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 10px 0 0 !important;
+    border-right: 1px solid rgba(184,207,224,.20) !important;
+    font: 800 10px/1 Arial,sans-serif !important;
+    letter-spacing: .65px !important;
+    color: #ff858c !important;
+    text-shadow: 0 0 9px rgba(255,91,108,.22) !important;
+    white-space: nowrap !important;
+  }
+
+  /* 기존 코드의 font-size:0 및 '명' 추가 가상요소 제거 */
+  html body > header #jmc-live-status > .jmc-live-count,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex: 0 1 auto !important;
+    gap: 3px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font: 600 10px/1 Arial,sans-serif !important;
+    color: #b8cad9 !important;
+    white-space: nowrap !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count::after,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count::after {
+    content: none !important;
+    display: none !important;
+  }
+  html body > header #jmc-live-status #online,
+  html body.jmc-compact-header > header #jmc-live-status #online {
+    font: 800 13px/1 Arial,sans-serif !important;
+    color: #f0f8ff !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  /* 우측 설정 버튼은 상태바와 같은 높이로 수평 정렬 */
+  html body > header #rename,
+  html body.jmc-compact-header > header #rename {
+    grid-area: rename !important;
+    box-sizing: border-box !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    border-radius: 10px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+}
+@media screen and (max-width:360px) {
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {
+    gap: 5px !important;
+    padding: 0 7px !important;
+  }
+  html body > header #jmc-live-status > .live,
+  html body.jmc-compact-header > header #jmc-live-status > .live {
+    padding-right: 6px !important;
+    font-size: 9px !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+    font-size: 9px !important;
+  }
+}
+</style>
+
+
+
+<!-- 모바일 헤더: LIVE/접속자 바로 옆 공지사항 칸 (PC 및 기존 조작 기능 미변경) -->
+<style id="jmc-mobile-header-notice-20261130">
+  #jmc-mobile-notice-button, #jmc-mobile-notice-overlay { display:none; }
+  @media (max-width:980px), (pointer:coarse) {
+    html body > header .top,
+    html body.jmc-compact-header > header .top {
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, .83fr) minmax(0, 1fr) !important;
+      grid-template-areas:
+        "status notice rename"
+        "account google tools"
+        "note note note" !important;
+      gap: 8px 6px !important;
+    }
+    html body > header #jmc-live-status,
+    html body.jmc-compact-header > header #jmc-live-status {
+      grid-area:status !important;
+      min-width:0 !important;
+      height:36px !important;
+      padding:0 7px !important;
+      gap:5px !important;
+      justify-content:center !important;
+    }
+    html body > header #jmc-live-status > .live,
+    html body.jmc-compact-header > header #jmc-live-status > .live {
+      padding-right:5px !important;
+      letter-spacing:0 !important;
+      font-size:9px !important;
+    }
+    /* 좁은 화면에는 '접속자' 장문을 제거하고 LIVE / 0명만 표시 */
+    html body > header #jmc-live-status > .jmc-live-count,
+    html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+      font-size:0 !important;
+      gap:0 !important;
+    }
+    html body > header #jmc-live-status > .jmc-live-count #online,
+    html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count #online {
+      font-size:12px !important;
+    }
+    html body > header #jmc-live-status > .jmc-live-count::after,
+    html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count::after {
+      display:inline !important;
+      content:"명" !important;
+      font:600 10px/1 Arial,sans-serif !important;
+      color:#cedce7 !important;
+    }
+    html body > header #jmc-mobile-notice-button,
+    html body.jmc-compact-header > header #jmc-mobile-notice-button {
+      grid-area:notice !important;
+      display:inline-flex !important;
+      align-items:center !important;
+      justify-content:center !important;
+      justify-self:stretch !important;
+      box-sizing:border-box !important;
+      width:100% !important;
+      min-width:0 !important;
+      height:36px !important;
+      min-height:36px !important;
+      padding:0 5px !important;
+      margin:0 !important;
+      border:1px solid rgba(202,169,111,.53) !important;
+      border-radius:10px !important;
+      background:linear-gradient(130deg,rgba(62,53,44,.97),rgba(28,38,49,.96)) !important;
+      color:#f6dfb0 !important;
+      box-shadow:inset 0 1px rgba(255,255,255,.06),0 4px 12px rgba(0,0,0,.12) !important;
+      font:700 10px/1 Arial,sans-serif !important;
+      white-space:nowrap !important;
+      cursor:pointer !important;
+      touch-action:manipulation !important;
+      -webkit-tap-highlight-color:transparent !important;
+    }
+    html body > header #rename,
+    html body.jmc-compact-header > header #rename {
+      grid-area:rename !important;
+      height:36px !important;
+      min-height:36px !important;
+      font-size:10px !important;
+      padding:0 5px !important;
+    }
+    #jmc-mobile-notice-overlay:not([hidden]) {
+      display:flex !important;
+      position:fixed !important;
+      inset:0 !important;
+      z-index:20050 !important;
+      align-items:center !important;
+      justify-content:center !important;
+      padding:18px !important;
+      background:rgba(2,10,18,.72) !important;
+      box-sizing:border-box !important;
+    }
+    #jmc-mobile-notice-dialog {
+      box-sizing:border-box;
+      width:min(100%,370px);
+      padding:18px;
+      border:1px solid rgba(215,185,130,.38);
+      border-radius:16px;
+      background:linear-gradient(145deg,#172c3f,#0b1b2c);
+      color:#e8f2fa;
+      box-shadow:0 20px 55px rgba(0,0,0,.4);
+      font-family:Arial,sans-serif;
+    }
+    #jmc-mobile-notice-dialog h2 { margin:0; font-size:16px; color:#f1d7a7; }
+    #jmc-mobile-notice-dialog p { margin:16px 0 20px; font-size:13px; line-height:1.7; color:#c4d4e1; }
+    #jmc-mobile-notice-close {
+      display:block;
+      width:100%;
+      min-height:38px;
+      border:1px solid rgba(166,190,209,.4);
+      border-radius:9px;
+      background:#243f57;
+      color:#fff;
+      font:700 12px Arial,sans-serif;
+      cursor:pointer;
+    }
+  }
+</style>
+<script id="jmc-mobile-header-notice-init-20261130">
+(function(){
+  'use strict';
+  function init(){
+    const top=document.querySelector('header .top');
+    const status=document.getElementById('jmc-live-status');
+    if(!top || !status || document.getElementById('jmc-mobile-notice-button'))return;
+    const button=document.createElement('button');
+    button.id='jmc-mobile-notice-button';
+    button.type='button';
+    button.textContent='📢 공지사항';
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-expanded','false');
+    status.insertAdjacentElement('afterend',button);
+
+    const overlay=document.createElement('div');
+    overlay.id='jmc-mobile-notice-overlay';
+    overlay.hidden=true;
+    overlay.innerHTML='<div id="jmc-mobile-notice-dialog" role="dialog" aria-modal="true" aria-labelledby="jmc-mobile-notice-title" tabindex="-1"><h2 id="jmc-mobile-notice-title">📢 공지사항</h2><p>현재 등록된 공지사항이 없습니다.</p><button id="jmc-mobile-notice-close" type="button">닫기</button></div>';
+    document.body.appendChild(overlay);
+    const close=overlay.querySelector('#jmc-mobile-notice-close');
+    function hide(){overlay.hidden=true;button.setAttribute('aria-expanded','false');button.focus();}
+    button.addEventListener('click',()=>{
+      overlay.hidden=false;
+      button.setAttribute('aria-expanded','true');
+      close.focus();
+    });
+    close.addEventListener('click',hide);
+    overlay.addEventListener('click',e=>{if(e.target===overlay)hide();});
+    document.addEventListener('keydown',e=>{if(!overlay.hidden && e.key==='Escape')hide();});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
 </body>
 
 
