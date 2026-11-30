@@ -800,6 +800,14 @@
             <div class="gift-stat"><small>지급·사용 등</small><strong id="gift-assigned">—</strong></div>
           </div>
           <p class="gift-note" id="gift-stock-message">조회 버튼을 눌러 재고를 확인하세요.</p>
+          <div class="switch-row" style="margin-top:16px">
+            <div>
+              <strong>🧹 테스트용 미지급 기프티콘 초기화</strong>
+              <small>미지급(unused) 쿠폰을 모두 삭제해 동일한 쿠폰번호를 다시 등록할 수 있습니다. 이미 지급된 쿠폰과 이용자 보상 기록은 유지됩니다. 삭제한 데이터는 복구할 수 없습니다.</small>
+            </div>
+            <button type="button" class="button danger mini" id="gift-reset-unused">미지급 쿠폰 초기화</button>
+          </div>
+          <p class="gift-note" id="gift-reset-message" role="status">초기화하려면 먼저 재고를 새로고침하세요.</p>
         </div>
         <div class="panel">
           <div class="panel-head">
@@ -1040,6 +1048,54 @@ function showLogin() {
         $('gift-banner-status').textContent=error.message;
         toast(error.message,true);
       }finally{button.disabled=giftBannerVisible===null;}
+    };
+
+    // 기존에 등록한 테스트용 미지급 쿠폰만 삭제: 지급된 쿠폰은 서버에서도 보호
+    $('gift-reset-unused').onclick = async () => {
+      const button = $('gift-reset-unused');
+      let unused;
+      try {
+        const result = await giftFetch('/api/admin/sendbee-gifts/stock');
+        unused = Number(result.stock?.unused || 0);
+        if (!Number.isSafeInteger(unused) || unused < 0) throw new Error('재고 수량을 확인할 수 없습니다.');
+        if (!unused) {
+          $('gift-reset-message').textContent = '초기화할 미지급 쿠폰이 없습니다. 이미 지급된 쿠폰은 삭제되지 않습니다.';
+          return;
+        }
+      } catch(error) {
+        $('gift-reset-message').textContent = error.message;
+        toast(error.message,true);
+        return;
+      }
+      const phrase = '미지급 쿠폰 초기화';
+      const confirmed = prompt(
+        `미지급 기프티콘 ${unused.toLocaleString()}개를 영구 삭제합니다.\n` +
+        '이미 지급된 기프티콘은 보존됩니다.\n' +
+        `정말 삭제하려면 아래 문구를 그대로 입력하세요.\n\n${phrase}`
+      );
+      if (confirmed !== phrase) {
+        if (confirmed !== null) toast('확인 문구가 일치하지 않아 취소했습니다.',true);
+        return;
+      }
+      if (!confirm(`최종 확인: 미지급 기프티콘 ${unused}개를 영구 삭제할까요?`)) return;
+      button.disabled = true;
+      $('gift-reset-message').textContent = '미지급 쿠폰 초기화 진행 중…';
+      try {
+        const result = await giftFetch('/api/admin/sendbee-gifts/reset-unused', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({confirmation:phrase,expectedUnused:unused})
+        });
+        $('gift-reset-message').textContent =
+          `미지급 기프티콘 ${Number(result.deleted || 0).toLocaleString()}개 삭제 완료. 지급된 쿠폰은 유지됐습니다. 이제 같은 엑셀/ZIP을 다시 등록할 수 있습니다.`;
+        toast('미지급 기프티콘 초기화 완료');
+        await refreshGiftStock();
+      } catch(error) {
+        $('gift-reset-message').textContent = '초기화 실패: ' + error.message;
+        toast(error.message,true);
+      } finally {
+        button.disabled = false;
+      }
     };
 
     $('gift-stock-refresh').onclick = refreshGiftStock;
