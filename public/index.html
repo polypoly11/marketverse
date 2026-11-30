@@ -2721,6 +2721,28 @@ transform: translate(-50%, -50%) !important;
   .jmc-glass-icon {
     color: #ffb3a9;
   }
+
+  #jmc-glass-controls #jmc-glass-shield {
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 0;
+    background: transparent;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+    touch-action: none;
+    -webkit-user-select: none;
+    outline-offset: -4px;
+  }
+
+  #jmc-glass-controls #jmc-glass-shield:hover,
+  #jmc-glass-controls #jmc-glass-shield:focus-visible {
+    background: rgba(79, 218, 236, 0.18);
+  }
+
+  #jmc-glass-controls #jmc-glass-shield .jmc-glass-icon {
+    color: #8ff1ff;
+  }
   /* 모바일에서는 기존 터치 조작 유지 */
   @media (max-width: 980px), (pointer: coarse) {
     #jmc-glass-controls {
@@ -2813,9 +2835,34 @@ transform: translate(-50%, -50%) !important;
         <span class="jmc-glass-name">미사일</span>
         <span class="jmc-glass-key">S</span>
       </button>
+
+
+      <button
+        id="jmc-glass-shield"
+        class="jmc-glass-action"
+        type="button"
+        aria-label="실드 사용"
+        title="🛡 실드 사용법&#10;D키 또는 버튼으로 사용&#10;고래 보스 처치 후 드랍된 실드 습득 시 보유&#10;10초 동안 첫 번째 유도 미사일 1발 방어"
+      >
+        <span class="jmc-glass-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2.4 18.7 4.7v5.86c0 4.37-2.63 8.35-6.7 10.2-4.07-1.85-6.7-5.83-6.7-10.2V4.7L12 2.4Z"></path>
+            <path d="M9 11.7 11.2 13.9 15.4 9.7"></path>
+          </svg>
+        </span>
+        <span class="jmc-glass-name">실드</span>
+        <span class="jmc-glass-key">D</span>
+      </button>
     `;
 
     scene.appendChild(controls);
+
+    const shieldButton = controls.querySelector('#jmc-glass-shield');
+    if (shieldButton) {
+      shieldButton.addEventListener('click', () => {
+        document.getElementById('jmc-shield-use')?.click();
+      });
+    }
 
     function updatePosition() {
       const isMobile = window.matchMedia(
