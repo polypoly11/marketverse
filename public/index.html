@@ -4928,6 +4928,89 @@ transform: translate(-50%, -50%) !important;
   }
 }
 </style>
+
+<!-- POLYVERSE 모바일 채팅 적응형 레이아웃: 3단계 전용, HUD와 중첩 방지 -->
+<style id="polyverse-mobile-chat-responsive-20261130">
+@media (max-width:980px), (pointer:coarse) {
+  /* 채팅은 씬 내부에 유지하되, 다른 게임 버튼보다 위에 배치 */
+  html body #scene > .jmc-scene-chat {
+    box-sizing:border-box !important;
+    max-width:calc(100% - 16px) !important;
+  }
+
+  /* 큰 채팅: 고래 상태 표시줄 아래부터 게임 화면 하단까지 반응형으로 활용 */
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) {
+    position:absolute !important;
+    inset:clamp(62px, 13%, 90px) 8px 8px 8px !important;
+    width:auto !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    z-index:1100 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    gap:8px !important;
+    padding:10px !important;
+    border:1px solid rgba(183,208,233,.33) !important;
+    border-radius:16px !important;
+    background:rgba(8,20,34,.96) !important;
+    box-shadow:0 10px 30px rgba(0,0,0,.46) !important;
+    overflow:hidden !important;
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+  }
+
+  /* 메시지 부분만 유동적으로 스크롤; 입력창은 늘 아래에 고정 */
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) #messages {
+    display:block !important;
+    flex:1 1 auto !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    margin:0 !important;
+    padding:10px 12px !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+    border-radius:12px !important;
+    background:rgba(12,27,43,.83) !important;
+  }
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) #chat-form {
+    flex:0 0 auto !important;
+    width:100% !important;
+    min-width:0 !important;
+    margin:0 !important;
+  }
+
+  /* 확대된 채팅을 읽거나 입력하는 동안에만 HUD를 자동 접는다. */
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-hp-hud,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-inventory-toggle,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-missile-inventory,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-inventory-panel,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #mobile-controls,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #mobile-actions,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-mobile-missile-fire,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-glass-controls,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-typing) #jmc-hp-hud,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-typing) #jmc-inventory-toggle,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-typing) #jmc-missile-inventory,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-typing) #mobile-controls,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-typing) #mobile-actions {
+    visibility:hidden !important;
+    pointer-events:none !important;
+  }
+
+  /* iOS 키보드가 표시되면 기존 visualViewport 위치 보정 로직 우선 */
+  html body #scene > .jmc-scene-chat.jmc-chat-typing {
+    z-index:1300 !important;
+    max-height:calc(100dvh - var(--jmc-keyboard-inset,0px) - 20px) !important;
+  }
+}
+</style>
 </body>
 
 
