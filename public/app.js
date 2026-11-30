@@ -4649,55 +4649,57 @@ function animate(now){
   renderer.render(scene,camera);
 }
 
-// 이치고 전용 화면상 정렬: 다른 캐릭터, HP 계산, 이름표 생성 및 공격 코드는 변경하지 않음.
-// GLB의 몸통 뼈와 루트 원점이 서로 달라 생기는 좌우 어긋남을 카메라 투영으로 보정.
-const ichigoLabelCenterTmp=new THREE.Vector3();
-const ichigoLabelSpriteTmp=new THREE.Vector3();
-const ichigoLabelCameraRight=new THREE.Vector3();
+// 이치고 전용 HP바/닉네임 정렬.
+// GLB 머리 뼈의 원점은 얼굴 메시의 시각적 중심과 다르다.
+// 실제 얼굴 메시를 기준으로 중심점을 한 번 측정하고 매 프레임 투영한다.
+const ichigoLabelFaceBox = new THREE.Box3();
+const ichigoLabelFaceCenter = new THREE.Vector3();
+const ichigoLabelSpriteWorld = new THREE.Vector3();
+const ichigoLabelCameraRight = new THREE.Vector3();
+const ichigoLabelCameraSpace = new THREE.Vector3();
 function alignIchigoLabelsToScreenCenter(avatar){
   if(!avatar || avatar.userData.animal!=='ichigo')return;
   const model=avatar.userData.ichigoModel;
   if(!model || (!avatar.userData.hpBar?.sprite && !avatar.userData.nameTag?.sprite))return;
 
-  // 이전에는 spine.003(상체)을 기준으로 잡아 머리와 UI의 중심이 어긋났다.
-  // 실제 이치고 GLB의 머리 쪽 뼈(spine.006)를 기준으로 화면상의 X좌표를 맞춘다.
-  // 어깨/칼/이동/카메라/게임 판정은 변경하지 않는다.
-  let head=avatar.userData.ichigoLabelHeadBone;
-  if(!head){
-    model.traverse(mesh=>{
-      if(head || !mesh.isSkinnedMesh || !mesh.skeleton)return;
-      head=mesh.skeleton.bones.find(b=>b?.name==='spine.006') || null;
-    });
-    if(!head)head=model.getObjectByName('spine.006');
-    if(!head)return;
-    avatar.userData.ichigoLabelHeadBone=head;
+  let faceAnchor=avatar.userData.ichigoLabelFaceAnchor;
+  if(!faceAnchor){
+    // 구매한 GLB에서 얼굴만 별도 SkinnedMesh로 존재한다.
+    const face=model.getObjectByName('IchigoFaceRestoredSkinned');
+    if(!face || !face.isSkinnedMesh)return;
+    avatar.updateMatrixWorld(true);
+    // SkinnedMesh의 실제 변형된 정점으로 경계 박스를 계산한다.
+    // 이 계산은 처음 한 번만 수행하고 매 프레임 반복하지 않는다.
+    ichigoLabelFaceBox.setFromObject(face,true);
+    if(ichigoLabelFaceBox.isEmpty())return;
+    ichigoLabelFaceBox.getCenter(ichigoLabelFaceCenter);
+    faceAnchor=new THREE.Object3D();
+    faceAnchor.name='JMC_IchigoFaceLabelAnchor';
+    faceAnchor.position.copy(model.worldToLocal(ichigoLabelFaceCenter));
+    model.add(faceAnchor);
+    avatar.userData.ichigoLabelFaceAnchor=faceAnchor;
   }
 
   camera.updateMatrixWorld(true);
   avatar.updateMatrixWorld(true);
-  // 실화면 기준 시각적 중심 보정. 기존 머리 뼈 기준이 모델 메시 중심보다
-  // 약 29px 왼쪽에 있어 HP바/닉네임이 지속적으로 왼쪽에 표시되던 문제 수정.
-  // CSS 픽셀을 정규화 화면 좌표(NDC)로 변환하므로 화면 크기에 관계없이 일관됨.
-  const ICHIGO_LABEL_RIGHT_OFFSET_PX = 29;
-  const viewportWidth = Math.max(1, renderer.domElement.clientWidth || renderer.domElement.width);
-  const screenCenterX = head.getWorldPosition(ichigoLabelCenterTmp).project(camera).x
-    + (2 * ICHIGO_LABEL_RIGHT_OFFSET_PX / viewportWidth);
-  if(!Number.isFinite(screenCenterX))return;
+  const targetNdcX=faceAnchor.getWorldPosition(ichigoLabelFaceCenter).project(camera).x;
+  if(!Number.isFinite(targetNdcX))return;
+
   ichigoLabelCameraRight.setFromMatrixColumn(camera.matrixWorld,0).normalize();
-  const perspective=Math.tan(THREE.MathUtils.degToRad(camera.fov)*.5)*camera.aspect;
+  const halfWidthAtDepth=Math.tan(THREE.MathUtils.degToRad(camera.fov)*.5)*camera.aspect;
 
   for(const sprite of [avatar.userData.hpBar?.sprite,avatar.userData.nameTag?.sprite]){
     if(!sprite)continue;
-    // 매 프레임 기준 위치에서 다시 계산해 보정량이 누적되지 않도록 한다.
+    // 화면의 이름표 다른 갱신 코드와 충돌하지 않도록 기본 위치에서 매번 계산.
     if(sprite===avatar.userData.hpBar?.sprite)sprite.position.set(0,3.43,0);
     else sprite.position.set(0,-.30,.20);
     avatar.updateMatrixWorld(true);
-    const spriteWorld=sprite.getWorldPosition(ichigoLabelSpriteTmp);
-    const spriteScreenX=spriteWorld.clone().project(camera).x;
-    const viewDepth=-spriteWorld.clone().applyMatrix4(camera.matrixWorldInverse).z;
-    if(!Number.isFinite(spriteScreenX)||viewDepth<=0)continue;
-    const worldShift=(screenCenterX-spriteScreenX)*viewDepth*perspective;
-    spriteWorld.addScaledVector(ichigoLabelCameraRight,worldShift);
+    const spriteWorld=sprite.getWorldPosition(ichigoLabelSpriteWorld);
+    const currentNdcX=spriteWorld.clone().project(camera).x;
+    const depth=-ichigoLabelCameraSpace.copy(spriteWorld).applyMatrix4(camera.matrixWorldInverse).z;
+    if(!Number.isFinite(currentNdcX)||!Number.isFinite(depth)||depth<=0)continue;
+    const shift=(targetNdcX-currentNdcX)*depth*halfWidthAtDepth;
+    spriteWorld.addScaledVector(ichigoLabelCameraRight,shift);
     sprite.position.copy(avatar.worldToLocal(spriteWorld));
   }
 }
