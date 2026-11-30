@@ -2514,7 +2514,7 @@ async function refreshJmcGiftStockBar(){
     const info=await response.json();
     jmcGiftStockVisible=info.visible===true;
     const remaining=Math.max(0,Number(info.remaining)||0);
-    jmcGiftStockBar.textContent=`🎁 잔여 기프티콘 ${remaining.toLocaleString('ko-KR')}개`;
+    jmcGiftStockBar.textContent=`🎁 채굴가능 기프티콘 ${remaining.toLocaleString('ko-KR')}개`;
     jmcGiftStockBar.style.display=jmcGiftStockVisible?'block':'none';
   }catch(error){
     // 재고를 확인할 수 없으면 잘못된 숫자를 노출하지 않는다.
@@ -5208,9 +5208,9 @@ function createAnimalMagicTexture(animalId){
   ctx.font = face === '₿'
     ? 'bold 200px Arial'
     : '210px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-  // 외곽선·원형 배경 없이 얼굴만 선명하게 보이도록 약한 그림자만 적용.
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = 8;
+  // 얼굴 외곽에 남는 그림자·테두리 없이 투명하게 표시.
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
   ctx.fillStyle = '#ffffff';
   ctx.fillText(face, 128, 132);
 
