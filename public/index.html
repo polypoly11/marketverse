@@ -1564,7 +1564,7 @@ html body.jmc-compact-header #jmc-header-help {
 
 <script
   type="module"
-  src="/app.js?v=jmc-ichigo-majinbuu-glb-cachefix-20261128-01"
+  src="/app.js?v=auth-button-state-20261130-01"
 ></script>
   <!-- ======================================
        모바일 액션 버튼 키보드 연결
@@ -3474,28 +3474,57 @@ transform: translate(-50%, -50%) !important;
     const google = document.getElementById('jmc-mobile-google-login');
     const account = document.getElementById('jmc-account-button');
     const originalGoogle = document.getElementById('jmc-google-login');
-    if (!google || !account || !originalGoogle) return;
+    const logout = document.getElementById('jmc-header-google-logout');
+    if (!google || !account || !originalGoogle || !logout) return;
 
-    function syncLabels() {
-      const logout = document.getElementById('jmc-header-google-logout');
-      const googleSignedIn = !!logout && logout.style.display !== 'none' && !logout.hidden;
-      const accountLabel = googleSignedIn ? 'Google 계정 설정' : '게스트 입장';
-      if (account.textContent !== accountLabel) account.textContent = accountLabel;
-      google.hidden = googleSignedIn;
+    function hasSavedProfile() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('jmc-profile') || 'null');
+        return !!(saved && typeof saved.name === 'string' && saved.name.trim());
+      } catch (_) {
+        return false;
+      }
     }
 
-    // 기존 계정 버튼의 동작은 유지하고 모바일 표시명만 구분한다.
+    function isGoogleSignedIn() {
+      return !logout.hidden && logout.style.display !== 'none';
+    }
+
+    function syncLabels() {
+      const signedIn = isGoogleSignedIn();
+      const accountLabel = (signedIn || hasSavedProfile())
+        ? '캐릭터 설정' : '게스트 입장';
+      if (account.textContent !== accountLabel) account.textContent = accountLabel;
+
+      const googleLabel = signedIn ? 'Google 로그아웃' : 'Google 로그인';
+      if (google.textContent !== googleLabel) google.textContent = googleLabel;
+      google.setAttribute('aria-label', googleLabel);
+      google.hidden = !signedIn && originalGoogle.hidden;
+    }
+
     google.addEventListener('click', function () {
+      if (originalGoogle.disabled) return;
+      if (isGoogleSignedIn()) {
+        // 실제 서버 로그아웃 처리기는 기존 app.js에 유지한다.
+        logout.click();
+        return;
+      }
       if (originalGoogle.hidden) {
         window.alert('현재 Google 로그인을 이용할 수 없습니다.');
         return;
       }
-      if (originalGoogle.disabled) return;
       originalGoogle.click();
     });
 
-    const observer = new MutationObserver(syncLabels);
-    observer.observe(account, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(syncLabels).observe(logout, {
+      attributes: true, attributeFilter: ['hidden', 'style']
+    });
+    new MutationObserver(syncLabels).observe(originalGoogle, {
+      attributes: true, attributeFilter: ['hidden']
+    });
+    window.addEventListener('jmc-profile-updated', syncLabels);
+    window.addEventListener('storage', syncLabels);
+    window.addEventListener('pageshow', syncLabels);
     syncLabels();
   }
   window.addEventListener('load', setupMobileAuth, { once: true });
@@ -4888,6 +4917,17 @@ transform: translate(-50%, -50%) !important;
 })();
 </script>
 
+<!-- 로그인 상태별 버튼 일원화: 모바일 중복 로그아웃 숨김 -->
+<style id="jmc-auth-button-state-fix-20261130">
+@media screen and (max-width:980px), (pointer:coarse) {
+  html body > header #jmc-header-google-logout,
+  html body.jmc-compact-header > header #jmc-header-google-logout,
+  html body > header #jmc-header-google-logout:not([hidden]),
+  html body.jmc-compact-header > header #jmc-header-google-logout:not([hidden]) {
+    display:none !important;
+  }
+}
+</style>
 </body>
 
 
