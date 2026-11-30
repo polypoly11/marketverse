@@ -1145,6 +1145,56 @@ html body.jmc-compact-header #jmc-header-help {
       font: 12px/1.6 Arial, sans-serif;
     }
   </style>
+  
+<!-- JMC 경제 캘린더 가로폭 및 스크롤 개선 -->
+<style>
+  /* 경제 캘린더 외부 영역 */
+  #econ-panel .econ-frame {
+    display: block !important;
+    width: 100% !important;
+    height: 540px !important;
+    max-height: 540px !important;
+
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+
+    border-radius: 10px;
+    background: #ffffff;
+
+    scrollbar-width: auto;
+    scrollbar-color: #8193a8 #e5eaf0;
+  }
+
+  /* 캘린더 내부 표가 지나치게 좁아지는 현상 방지 */
+  #econ-panel #investing-calendar {
+    display: block !important;
+
+    width: 850px !important;
+    min-width: 850px !important;
+    max-width: none !important;
+
+    height: 900px !important;
+    min-height: 900px !important;
+
+    border: 0 !important;
+  }
+
+  /* 스크롤바 디자인 */
+  #econ-panel .econ-frame::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  #econ-panel .econ-frame::-webkit-scrollbar-thumb {
+    background: #8193a8;
+    border-radius: 8px;
+  }
+
+  #econ-panel .econ-frame::-webkit-scrollbar-track {
+    background: #e5eaf0;
+  }
+</style>
+
 </head>
 
 <body>
