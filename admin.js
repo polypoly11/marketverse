@@ -169,7 +169,9 @@ export function mountAdmin(app, context) {
     raid,
     visitorStats,
     missileSystem,
-    googleAuth
+    googleAuth,
+    shieldSystem,
+    noticePool
   } = context;
 
   adminGoogleAuth = googleAuth;
@@ -298,45 +300,83 @@ export function mountAdmin(app, context) {
     '/api/admin/notice',
     safeOrigin,
     requireAdmin,
-    (req, res) => {
-      const message = cleanText(
-        req.body?.message,
-        160
-      );
-
+    async (req, res) => {
+      // 기존 전체 공지 전송은 채팅 전용으로 유지한다.
+      const message = cleanText(req.body?.message, 160);
       if (!message) {
-        return res.status(400).json({
-          error: '공지 내용을 입력하세요.'
-        });
+        return res.status(400).json({ error: '공지 내용을 입력하세요.' });
       }
-
+      const id = crypto.randomUUID();
+      // 기존 실시간 채팅 공지 유지
       const item = {
-        id: crypto.randomUUID(),
+        id,
         senderId: 'jmc-admin',
         name: '운영자 공지',
         animal: 'seal',
         message: `📢 ${message}`,
         time: Date.now()
       };
-
       history.push(item);
-
-      if (history.length > 40) {
-        history.shift();
-      }
-
-      broadcast({
-        type: 'chat',
-        item
-      });
-
+      if (history.length > 40) history.shift();
+      broadcast({ type: 'chat', item });
       remember('전체 공지 전송');
-
-      res.json({
-        ok: true
-      });
+      res.json({ ok: true, id });
     }
   );
+
+  // =====================================
+  // 홈페이지 상단 공지사항 관리 (채팅 전체 공지와 독립)
+  // =====================================
+  app.get('/api/admin/site-notices', requireAdmin, async (_req, res) => {
+    if (!noticePool) return res.status(503).json({ error: 'PostgreSQL 연결이 필요합니다.' });
+    try {
+      const result = await noticePool.query(
+        'SELECT id, message, created_at, updated_at FROM jmc_site_notices ORDER BY created_at DESC, id DESC LIMIT 100'
+      );
+      res.json({ok:true, notices:result.rows});
+    } catch (error) {
+      console.error('[SITE NOTICE] 관리자 목록:',error);
+      res.status(500).json({error:'홈페이지 공지 목록을 읽지 못했습니다.'});
+    }
+  });
+
+  app.post('/api/admin/site-notices/save', safeOrigin, requireAdmin, async (req,res) => {
+    if (!noticePool) return res.status(503).json({error:'PostgreSQL 연결이 필요합니다.'});
+    const message = String(req.body?.message ?? '').replace(/\r\n/g,'\n').trim();
+    if (!message || message.length > 2000) return res.status(400).json({error:'공지는 1~2000자로 작성하세요.'});
+    const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+    try {
+      if (id) {
+        const result = await noticePool.query(
+          'UPDATE jmc_site_notices SET message=$1, updated_at=NOW() WHERE id=$2 RETURNING id',
+          [message,id]
+        );
+        if (!result.rowCount) return res.status(404).json({error:'수정할 공지를 찾을 수 없습니다.'});
+      } else {
+        await noticePool.query('INSERT INTO jmc_site_notices (id,message) VALUES ($1,$2)',[crypto.randomUUID(),message]);
+      }
+      remember(id ? '홈페이지 공지 수정' : '홈페이지 공지 등록');
+      res.json({ok:true});
+    } catch(error) {
+      console.error('[SITE NOTICE] 저장:',error);
+      res.status(500).json({error:'홈페이지 공지를 저장하지 못했습니다.'});
+    }
+  });
+
+  app.post('/api/admin/site-notices/delete', safeOrigin, requireAdmin, async (req,res) => {
+    if (!noticePool) return res.status(503).json({error:'PostgreSQL 연결이 필요합니다.'});
+    const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+    if (!id) return res.status(400).json({error:'공지 ID가 필요합니다.'});
+    try {
+      const result=await noticePool.query('DELETE FROM jmc_site_notices WHERE id=$1',[id]);
+      if (!result.rowCount) return res.status(404).json({error:'삭제할 공지를 찾을 수 없습니다.'});
+      remember('홈페이지 공지 삭제');
+      res.json({ok:true});
+    } catch(error) {
+      console.error('[SITE NOTICE] 삭제:',error);
+      res.status(500).json({error:'홈페이지 공지를 삭제하지 못했습니다.'});
+    }
+  });
 
   // =====================================
   // 채팅 1건 삭제
@@ -603,6 +643,33 @@ export function mountAdmin(app, context) {
       }
     }
   );
+  // =====================================
+  // 관리자 본인 실드 테스트 충전 (3개)
+  // =====================================
+  app.post(
+    '/api/admin/shields/refill',
+    safeOrigin,
+    requireAdmin,
+    async (req, res) => {
+      try {
+        const adminSub = req.jmcAdminUser?.sub;
+        if (!adminSub) {
+          return res.status(403).json({error:'관리자 Google 계정 확인 실패'});
+        }
+        if (!shieldSystem?.adminRefill) {
+          return res.status(503).json({error:'실드 시스템을 사용할 수 없습니다.'});
+        }
+        const ownerHash = googleAuth.ownerHash(adminSub);
+        const result = await shieldSystem.adminRefill(ownerHash);
+        remember(`관리자 실드 테스트 충전: ${result.count}개`);
+        return res.json({ok:true, ...result});
+      } catch (error) {
+        console.error('[ADMIN] 실드 충전 오류:', error);
+        return res.status(500).json({error:'실드 충전에 실패했습니다.'});
+      }
+    }
+  );
+
   // =====================================
   // 채팅 / 마법 기능 ON-OFF
   // =====================================
