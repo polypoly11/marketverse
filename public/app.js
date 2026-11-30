@@ -1,4 +1,5 @@
 import {installMissileClient} from './missile-client.js';
+import {createShieldClient} from './shield-client.js';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkinnedModel} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/utils/SkeletonUtils.js';
@@ -3921,6 +3922,15 @@ const raidClient=createBossClient({
   )
 });
 
+// 고래 실드: 별도 모듈, 기존 공격 판정 및 캐릭터 공격 수정 없음.
+const shieldClient=createShieldClient({
+  THREE,scene,sceneEl,
+  getAvatar:()=>myAvatar,
+  getOthers:()=>others,
+  getMyId:()=>myId,
+  send:msg=>send(msg)
+});
+
 function boardFocus(position){
   const facing=THREE.MathUtils.smoothstep(
     (Math.cos(yaw)+1)/2,.55,.95
@@ -4737,6 +4747,7 @@ function animate(now){
   for(const a of others.values())animateNpcModel(a,now);
   updateNpcUi();
   raidClient.update(now,dt);
+  shieldClient.update(now);
   // 실제 렌더링 직전에 검술 자세를 적용한다. 별도 RAF 루프와의 경쟁 제거.
   for(const avatar of [myAvatar,...others.values()])updateIchigoSwordSwing(avatar,now);
   // 이치고 표시 UI만: 모델 몸통의 실제 화면상 중심에 HP바와 이름표 정렬.
@@ -4959,6 +4970,7 @@ if (m.type === 'pvp_profile') {
       applyNpcModeState(m);
       return;
     }
+    if (shieldClient.onMessage(m)) return;
     if (missileClient.onMessage(m)) {
   return;
 }
