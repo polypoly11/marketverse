@@ -5323,7 +5323,7 @@ function spawnRemoteMagic(m){
   // 기존 이동·PVP 판정·사거리·속도·효과음은 유지한다.
   const projectile = new THREE.Group();
   const face = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.0, 1.0),
+    new THREE.PlaneGeometry(0.7, 0.7),
     new THREE.MeshBasicMaterial({
       map: createAnimalMagicTexture(m.animal),
       transparent: true,
