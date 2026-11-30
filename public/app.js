@@ -2445,6 +2445,20 @@ npcMobileStyle.textContent=`
       text-align:center !important;
       overflow-wrap:break-word !important;
     }
+    /* 모바일 기프티콘 알림바: 관전모드 버튼과 동일한 크기 규칙 */
+    #jmc-gift-stock-bar {
+      box-sizing:border-box !important;
+      width:auto !important;
+      min-width:0 !important;
+      max-width:135px !important;
+      padding:5px 7px !important;
+      font-size:9px !important;
+      line-height:1.3 !important;
+      border-radius:7px !important;
+      white-space:normal !important;
+      overflow-wrap:break-word !important;
+      text-align:center !important;
+    }
   }
 `;
 document.head.appendChild(npcMobileStyle);
