@@ -4542,6 +4542,11 @@ function animate(now){
 
       sendMove();
     }else{
+      // 이동을 멈춘 순간 마지막 이동 방향을 확정한다.
+      // 기존 회전 보간(turn)이 키를 놓은 뒤에도 계속 돌아가는 현상을 방지.
+      if(Number.isFinite(myAvatar.userData.targetDirection)){
+        myAvatar.rotation.y=myAvatar.userData.targetDirection;
+      }
       myAvatar.userData.bodyGroup.position.y*=.8;
     }
 
@@ -4652,34 +4657,32 @@ const ichigoLabelCameraRight=new THREE.Vector3();
 function alignIchigoLabelsToScreenCenter(avatar){
   if(!avatar || avatar.userData.animal!=='ichigo')return;
   const model=avatar.userData.ichigoModel;
-  if(!model || !avatar.userData.hpBar?.sprite && !avatar.userData.nameTag?.sprite)return;
+  if(!model || (!avatar.userData.hpBar?.sprite && !avatar.userData.nameTag?.sprite))return;
 
-  let torso=avatar.userData.ichigoLabelCenterBone;
-  if(!torso){
-    // 화면에 그려지는 SkinnedMesh가 실제 사용하는 본을 먼저 찾는다.
+  // 이전에는 spine.003(상체)을 기준으로 잡아 머리와 UI의 중심이 어긋났다.
+  // 실제 이치고 GLB의 머리 쪽 뼈(spine.006)를 기준으로 화면상의 X좌표를 맞춘다.
+  // 어깨/칼/이동/카메라/게임 판정은 변경하지 않는다.
+  let head=avatar.userData.ichigoLabelHeadBone;
+  if(!head){
     model.traverse(mesh=>{
-      if(torso || !mesh.isSkinnedMesh || !mesh.skeleton)return;
-      torso=mesh.skeleton.bones.find(b=>b?.name==='spine.003') ||
-            mesh.skeleton.bones.find(b=>b?.name==='spine.002') ||
-            mesh.skeleton.bones.find(b=>b?.name==='spine.001') || null;
+      if(head || !mesh.isSkinnedMesh || !mesh.skeleton)return;
+      head=mesh.skeleton.bones.find(b=>b?.name==='spine.006') || null;
     });
-    if(!torso)torso=model.getObjectByName('spine.003') ||
-                     model.getObjectByName('spine.002') ||
-                     model.getObjectByName('spine.001');
-    if(!torso)return;
-    avatar.userData.ichigoLabelCenterBone=torso;
+    if(!head)head=model.getObjectByName('spine.006');
+    if(!head)return;
+    avatar.userData.ichigoLabelHeadBone=head;
   }
 
   camera.updateMatrixWorld(true);
   avatar.updateMatrixWorld(true);
-  const screenCenterX=torso.getWorldPosition(ichigoLabelCenterTmp).project(camera).x;
+  const screenCenterX=head.getWorldPosition(ichigoLabelCenterTmp).project(camera).x;
   if(!Number.isFinite(screenCenterX))return;
   ichigoLabelCameraRight.setFromMatrixColumn(camera.matrixWorld,0).normalize();
   const perspective=Math.tan(THREE.MathUtils.degToRad(camera.fov)*.5)*camera.aspect;
 
   for(const sprite of [avatar.userData.hpBar?.sprite,avatar.userData.nameTag?.sprite]){
     if(!sprite)continue;
-    // 매 프레임 중립 위치에서 보정해 이동 오차가 누적되지 않도록 한다.
+    // 매 프레임 기준 위치에서 다시 계산해 보정량이 누적되지 않도록 한다.
     if(sprite===avatar.userData.hpBar?.sprite)sprite.position.set(0,3.43,0);
     else sprite.position.set(0,-.30,.20);
     avatar.updateMatrixWorld(true);
