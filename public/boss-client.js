@@ -204,7 +204,7 @@ padding:6px 9px;
 
   const pickupButton=document.createElement('button');
 
-  pickupButton.textContent='🐋 고래의 비늘 획득 (E)';
+  pickupButton.textContent='🐋 고래의 비늘 획득 (Z)';
   pickupButton.style.cssText=`
     position:absolute;
     z-index:50;
@@ -1363,9 +1363,9 @@ pickupButton.hidden = !(
     }
   }
 
-  // PC E키로 아이템 획득
+  // PC Z키로 아이템 획득
   window.addEventListener('keydown',e=>{
-    if(e.key.toLowerCase()!=='e') return;
+    if(e.key.toLowerCase()!=='z') return;
 
     if(
       ['INPUT','TEXTAREA'].includes(
