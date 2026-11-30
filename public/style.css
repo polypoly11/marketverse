@@ -693,11 +693,13 @@ aside {
   line-height: 1.6;
 }
 
-/* 경제 캘린더: iframe 자체 위젯 폭에 맞춰 불필요한 흰 여백 제거 */
+/* 경제 캘린더: 상단 로고/시계 줄만 화면 밖으로 이동.
+   날짜 선택과 표 머리글(시간, 외화, 중요성, 이벤트, 발표, 예측, 이전)은 유지.
+   Investing.com의 외부 iframe 내부 구조가 바뀌면 보정값 조정 필요. */
 .econ-frame {
   position: relative;
   display: block;
-  width: min(100%, 520px);
+  width: 100%;
   height: 500px;
   max-height: 500px;
   margin: 0 auto;
@@ -709,32 +711,24 @@ aside {
   scrollbar-color: #8193a8 #e5eaf0;
 }
 
-/* 외부 iframe 내부 내용은 직접 스타일 변경할 수 없으므로
-   지나치게 큰 850px 대신 위젯 본문에 가까운 폭 사용 */
-
-/* 경제 캘린더 상단 로고 및 시간 영역 숨김 */
-
-.econ-frame {
-  position: relative;
-  width: 100%;
-  height: 500px;
-  overflow: auto;
-  background: #ffffff;
-  border-radius: 8px;
-}
-
 .econ-frame iframe {
   display: block;
-  width: 520px;
-  min-width: 520px;
-  height: 850px;
+  width: 740px;
+  min-width: 740px;
+  max-width: none;
+  height: 900px;
+  min-height: 900px;
+  padding: 0;
   border: 0;
   background: #ffffff;
-
-  /* 상단 로고·시간 영역을 위로 이동 */
-  margin-top: -105px;
+  /* 상단 로고/시계 영역만 잘라내고 날짜 선택 행은 보이도록 */
+  margin: -52px 0 0;
 }
 
+.econ-frame::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
 
 .econ-frame::-webkit-scrollbar-track {
   background: #e5eaf0;
