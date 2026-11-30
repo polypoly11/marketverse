@@ -253,6 +253,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
       pickup();
     }
   }, true);
+  const shieldWorldScale=new THREE.Vector3();
   function update(now) {
     // HP -> ITEM -> 미사일 -> 실드 순서로 정렬.
     // HP만 줄이면 기존 ITEM/미사일 위치 계산은 자동으로 따라간다.
@@ -314,8 +315,22 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
       const life=Math.max(0,(s.until-Date.now())/1000);
       const pulse=.5+.5*Math.sin(now*.007);
       const slowPulse=.5+.5*Math.sin(now*.0035+(s.startedAt||0)*.001);
-      s.group.position.copy(avatar.position);
-      s.group.position.y+=1.1;
+      // 캐릭터 루트가 아닌 실제 몸통(bodyGroup) 월드 원점을 따른다.
+      // 몸통 바운딩과 점프/앉기 보정에 따라 보호막 중심이 어긋나지 않도록 한다.
+      const body=avatar.userData?.bodyGroup;
+      if(body){
+        body.updateWorldMatrix(true,false);
+        body.getWorldPosition(s.group.position);
+        body.getWorldScale(shieldWorldScale);
+        // 모델 기준 높이 약 2.9의 중앙: 몸통 원점에서 1.45 높이
+        s.group.position.y+=1.45*shieldWorldScale.y;
+      }else{
+        avatar.getWorldPosition(s.group.position);
+        avatar.getWorldScale(shieldWorldScale);
+        s.group.position.y+=1.45*shieldWorldScale.y;
+      }
+      // 모델의 월드 크기에 맞춰 실드도 확대/축소한다.
+      const worldRadius=Math.max(.5,Math.abs(shieldWorldScale.x));
       s.group.rotation.y+=.018;
       s.core.material.opacity=.10+pulse*.06;
       s.outer.material.opacity=.06+slowPulse*.06;
@@ -325,7 +340,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
       s.ringA.rotation.z+=.022;
       s.ringB.rotation.y-=.017;
       const scale=1+(pulse*.018)+(life<2?(2-life)*.025:0);
-      s.group.scale.setScalar(scale);
+      s.group.scale.setScalar(scale*worldRadius*1.18);
     }
     const remaining=Math.max(0,state.activeUntil-Date.now());
     timeLabel.textContent=remaining>0?`🛡 방어 중 ${(remaining/1000).toFixed(1)}초`:'';
