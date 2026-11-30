@@ -27,7 +27,7 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
       <span class="jmc-shield-count">0/3</span>
     </button>
     <button type="button" id="jmc-shield-pickup" hidden style="background:rgba(10,41,57,.96);color:#fff;
-    border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer">🛡 줍기 (G)</button>
+    border:1px solid #68d2ef;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer">🛡 줍기 (Z)</button>
     <span id="jmc-shield-timer" style="color:#a9f0ff;font:700 11px Arial"></span>`;
   document.body.appendChild(ui);
   const useButton=ui.querySelector('#jmc-shield-use');
@@ -142,8 +142,13 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
   window.addEventListener('keydown',e=>{
     if(e.repeat||e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
     if(e.code==='KeyD'){e.preventDefault();use();}
-    if(e.code==='KeyG' && nearestDrop){e.preventDefault();pickup();}
-  });
+    if(e.code==='KeyZ' && nearestDrop){
+      // 두 드랍이 겹치면 실드를 우선 습득하며 기존 보스 Z키 처리와 중복되지 않게 한다.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pickup();
+    }
+  }, true);
   function update(now) {
     // HP -> ITEM -> 미사일 -> 실드 순서로 정렬.
     // HP만 줄이면 기존 ITEM/미사일 위치 계산은 자동으로 따라간다.
