@@ -213,9 +213,8 @@ function attachIchigoGLB(avatar){
   if(!body || avatar.userData.ichigoGLBRequested)return;
   avatar.userData.ichigoGLBRequested=true;
   const fallback=body.children.slice();
-  // GLB 비동기 로딩 전 임시 이치고 모델이 잠깐 보이는 현상 방지.
-  // GLB 로딩이 실패한 경우에만 기존 폴백 모델을 다시 표시한다.
-  fallback.forEach(child=>child.visible=false);
+  // 실제 GLB 다운로드 중에는 기존 임시 이치고를 보여준다.
+  // GLB 준비 완료 후 아래 body.add(model) 다음에서만 임시 외형을 숨긴다.
   void loadIchigoGLB().then(gltf=>{
     if(!avatar.parent || avatar.userData.ichigoModel)return;
     if(!gltf){
@@ -4253,6 +4252,8 @@ let dragging=false;
 let lastPointerX=0;
 let jumpVelocity=0;
 let onGround=true;
+// 점프 중에는 직전 공격 방향을 유지한다. 조이스틱 순간 입력 변화로 회전하지 않도록 보호.
+let airborneFacing=null;
 
 const GRAVITY=19;
 const JUMP_SPEED=8;
@@ -4310,6 +4311,10 @@ window.addEventListener('keydown',e=>{
     !myAvatar.userData.seated&&
     onGround
   ){
+    // 점프 직전 방향을 고정하여 대각선 공격 방향이 좌측으로 튀지 않게 한다.
+    airborneFacing=Number.isFinite(myAvatar.userData.targetDirection)
+      ? myAvatar.userData.targetDirection
+      : myAvatar.rotation.y;
     jumpVelocity=JUMP_SPEED;
     onGround=false;
 
@@ -4639,7 +4644,10 @@ function animate(now){
         Math.min(18,myAvatar.position.z+dz*5*dt)
       );
 
-      myAvatar.userData.targetDirection=Math.atan2(dx,dz);
+      // 공중에서 조이스틱 접촉값이 잠시 바뀌더라도 공격 방향은 유지.
+      if(onGround){
+        myAvatar.userData.targetDirection=Math.atan2(dx,dz);
+      }
       walkTime+=dt*12;
 
       myAvatar.userData.bodyGroup.position.y=
@@ -4650,7 +4658,9 @@ function animate(now){
       // 이동을 멈춘 순간 마지막 이동 방향을 확정한다.
       // 기존 회전 보간(turn)이 키를 놓은 뒤에도 계속 돌아가는 현상을 방지.
       if(Number.isFinite(myAvatar.userData.targetDirection)){
-        myAvatar.rotation.y=myAvatar.userData.targetDirection;
+        myAvatar.rotation.y=onGround
+          ? myAvatar.userData.targetDirection
+          : (airborneFacing ?? myAvatar.userData.targetDirection);
       }
       myAvatar.userData.bodyGroup.position.y*=.8;
     }
@@ -4663,6 +4673,7 @@ function animate(now){
         myAvatar.position.y=0;
         jumpVelocity=0;
         onGround=true;
+        airborneFacing=null;
       }
 
       sendMove();
