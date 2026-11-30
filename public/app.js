@@ -4639,7 +4639,58 @@ function animate(now){
   raidClient.update(now,dt);
   // 실제 렌더링 직전에 검술 자세를 적용한다. 별도 RAF 루프와의 경쟁 제거.
   for(const avatar of [myAvatar,...others.values()])updateIchigoSwordSwing(avatar,now);
+  // 이치고 표시 UI만: 모델 몸통의 실제 화면상 중심에 HP바와 이름표 정렬.
+  for(const avatar of [myAvatar,...others.values()])alignIchigoLabelsToScreenCenter(avatar);
   renderer.render(scene,camera);
+}
+
+// 이치고 전용 화면상 정렬: 다른 캐릭터, HP 계산, 이름표 생성 및 공격 코드는 변경하지 않음.
+// GLB의 몸통 뼈와 루트 원점이 서로 달라 생기는 좌우 어긋남을 카메라 투영으로 보정.
+const ichigoLabelCenterTmp=new THREE.Vector3();
+const ichigoLabelSpriteTmp=new THREE.Vector3();
+const ichigoLabelCameraRight=new THREE.Vector3();
+function alignIchigoLabelsToScreenCenter(avatar){
+  if(!avatar || avatar.userData.animal!=='ichigo')return;
+  const model=avatar.userData.ichigoModel;
+  if(!model || !avatar.userData.hpBar?.sprite && !avatar.userData.nameTag?.sprite)return;
+
+  let torso=avatar.userData.ichigoLabelCenterBone;
+  if(!torso){
+    // 화면에 그려지는 SkinnedMesh가 실제 사용하는 본을 먼저 찾는다.
+    model.traverse(mesh=>{
+      if(torso || !mesh.isSkinnedMesh || !mesh.skeleton)return;
+      torso=mesh.skeleton.bones.find(b=>b?.name==='spine.003') ||
+            mesh.skeleton.bones.find(b=>b?.name==='spine.002') ||
+            mesh.skeleton.bones.find(b=>b?.name==='spine.001') || null;
+    });
+    if(!torso)torso=model.getObjectByName('spine.003') ||
+                     model.getObjectByName('spine.002') ||
+                     model.getObjectByName('spine.001');
+    if(!torso)return;
+    avatar.userData.ichigoLabelCenterBone=torso;
+  }
+
+  camera.updateMatrixWorld(true);
+  avatar.updateMatrixWorld(true);
+  const screenCenterX=torso.getWorldPosition(ichigoLabelCenterTmp).project(camera).x;
+  if(!Number.isFinite(screenCenterX))return;
+  ichigoLabelCameraRight.setFromMatrixColumn(camera.matrixWorld,0).normalize();
+  const perspective=Math.tan(THREE.MathUtils.degToRad(camera.fov)*.5)*camera.aspect;
+
+  for(const sprite of [avatar.userData.hpBar?.sprite,avatar.userData.nameTag?.sprite]){
+    if(!sprite)continue;
+    // 매 프레임 중립 위치에서 보정해 이동 오차가 누적되지 않도록 한다.
+    if(sprite===avatar.userData.hpBar?.sprite)sprite.position.set(0,3.43,0);
+    else sprite.position.set(0,-.30,.20);
+    avatar.updateMatrixWorld(true);
+    const spriteWorld=sprite.getWorldPosition(ichigoLabelSpriteTmp);
+    const spriteScreenX=spriteWorld.clone().project(camera).x;
+    const viewDepth=-spriteWorld.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    if(!Number.isFinite(spriteScreenX)||viewDepth<=0)continue;
+    const worldShift=(screenCenterX-spriteScreenX)*viewDepth*perspective;
+    spriteWorld.addScaledVector(ichigoLabelCameraRight,worldShift);
+    sprite.position.copy(avatar.worldToLocal(spriteWorld));
+  }
 }
 
 function resizeScene(){
