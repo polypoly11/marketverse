@@ -1,1005 +1,5118 @@
-(() => {
-  function init() {
-    if (document.getElementById('jmc-inventory-toggle')) return;
 
-    const ITEM_NAME = '고래의 결정';
-    const REQUIRED_COUNT = 5;
-    const $ = id => document.getElementById(id);
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>JMC 인베스트 라운지</title>
 
-    // 버튼은 HP바와 위치를 맞추기 위해 body에 추가합니다.
-    const toggle = document.createElement('button');
-    toggle.id = 'jmc-inventory-toggle';
-    toggle.type = 'button';
-    toggle.setAttribute('aria-label', '인벤토리 열기');
-    toggle.style.cssText = `
-      position:fixed;
-      left:12px;
-      top:220px;
-      width:62px;
-      height:72px;
-      box-sizing:border-box;
-      padding:3px 2px;
-      border:1px solid #d8ba80;
-      border-radius:11px;
-      background:rgba(15,29,47,.96);
-      color:#fff;
-      font:700 11px Arial,sans-serif;
-      cursor:pointer;
-      z-index:9998;
-      overflow:hidden;
-      box-shadow:0 5px 24px #0005;
-    `;
+  <link rel="stylesheet" href="/style.css?v=mobile-rescue-20261118-3">
 
-    const panel = document.createElement('section');
-    panel.id = 'jmc-inventory-panel';
-    panel.hidden = true;
-    panel.style.cssText = `
-      position:fixed;
-      left:12px;
-      top:300px;
-      z-index:9999;
-      width:min(350px,calc(100vw - 20px));
-      max-height:70dvh;
-      overflow-y:auto;
-      box-sizing:border-box;
-      padding:20px;
-      background:rgba(13,27,45,.98);
-      color:#f6f6f6;
-      border:1px solid #c3a475;
-      border-radius:17px;
-      box-shadow:0 15px 60px #0009;
-      font:14px Arial,sans-serif;
-    `;
+  <!-- 모바일 메타버스 표시 보호 설정 -->
+  <style>
+    @media screen and (max-width: 980px) {
 
-    panel.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-        <strong style="font-size:19px">🎒 내 인벤토리</strong>
-        <button type="button" id="jmc-inventory-close" aria-label="인벤토리 닫기"
-          style="border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer">×</button>
+      main {
+        display: flex !important;
+        flex-direction: column !important;
+        grid-template-columns: none !important;
+      }
+
+      main > .scene-wrap {
+        display: block !important;
+        flex: none !important;
+        order: 0 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+
+      main > aside {
+        display: flex !important;
+        flex-direction: column !important;
+        order: 1 !important;
+        width: 100% !important;
+      }
+
+      #scene {
+        display: block !important;
+        width: 100% !important;
+        height: 65dvh !important;
+        min-height: 390px !important;
+        position: relative !important;
+      }
+
+      #scene > canvas {
+        display: block !important;
+        width: 100% !important;
+        height: 100% !important;
+      }
+
+      #mobile-controls {
+        display: block !important;
+      }
+
+      #econ-panel,
+      .econ-panel,
+      #calendar-scene-button {
+        display: none !important;
+      }
+    }
+  </style>
+
+  <!-- 모바일 마법 / 점프 버튼 스타일 -->
+  <style>
+    #mobile-actions {
+      display: none;
+      position: absolute;
+      right: 12px;
+      bottom: 16px;
+      z-index: 30;
+
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .mobile-action-btn {
+      width: 64px;
+      height: 54px;
+
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+
+      background: rgba(12, 29, 46, 0.93);
+      border: 1px solid #d4b780;
+      border-radius: 12px;
+
+      color: #f5dfb4;
+
+      padding: 4px;
+
+      cursor: pointer;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+
+      box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+    }
+
+    .mobile-action-btn strong {
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .mobile-action-btn small {
+      font-size: 10px;
+      color: #a8bfd2;
+      line-height: 1;
+    }
+
+    /* 동적으로 삽입된 버튼이 있어도 모바일 C 버튼은 숨김 */
+    #mobile-actions [data-action="sit"] {
+      display: none !important;
+    }
+
+    .mobile-action-btn[data-action="magic"] {
+      border-color: #b98aff;
+    }
+
+    .mobile-action-btn[data-action="magic"] strong {
+      color: #d9bcff;
+    }
+
+    .mobile-action-btn.pressed,
+    .mobile-action-btn:active {
+      background: #7551a4;
+      border-color: #e6cbff;
+      color: #ffffff;
+
+      box-shadow:
+        0 0 12px rgba(162, 103, 255, 0.8),
+        0 0 24px rgba(162, 103, 255, 0.35);
+    }
+
+    .mobile-action-btn.pressed strong,
+    .mobile-action-btn.pressed small {
+      color: white;
+    }
+
+    @media screen and (max-width: 980px),
+           (pointer: coarse) {
+
+      #mobile-actions {
+        display: flex !important;
+      }
+    }
+
+    @media screen and (max-width: 600px) {
+
+      #mobile-actions {
+        right: 8px;
+        bottom: 12px;
+        gap: 7px;
+      }
+
+      .mobile-action-btn {
+        width: 56px;
+        height: 50px;
+      }
+
+      .mobile-action-btn strong {
+        font-size: 14px;
+      }
+
+      .mobile-action-btn small {
+        font-size: 9px;
+      }
+    }
+  </style>
+
+  <!-- JMC 휴식공간 옆 한국시간 시계 -->
+  <style>
+    .lounge-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .lounge-title-row h1 {
+      margin: 0;
+    }
+
+    #lounge-clock {
+      display: inline-block;
+      padding: 8px 14px;
+      border: 1px solid rgba(212, 183, 128, 0.5);
+      border-radius: 9px;
+      background: rgba(18, 38, 58, 0.9);
+      color: #f0d5a1;
+      font-family: Consolas, 'Courier New', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    @media screen and (max-width: 600px) {
+      .lounge-title-row {
+        gap: 10px;
+      }
+
+      #lounge-clock {
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+    }
+  </style>
+
+  <!-- 모바일 방향키 / 점프 / 실시간 채팅 정렬 -->
+  <style>
+    @media (max-width: 980px), (pointer: coarse) {
+
+      /* 방향키와 A·SPACE 버튼의 하단 위치 통일 */
+      #scene #mobile-controls,
+      #scene #mobile-actions {
+        bottom: 60px !important;
+      }
+
+      /* 모바일 C 앉기 버튼 숨김 */
+      #scene #mobile-actions [data-action="sit"] {
+        display: none !important;
+      }
+
+      /* 실시간 채팅은 화면 맨 아래 */
+      html body #scene > .jmc-scene-chat {
+        left: 8px !important;
+        bottom: 8px !important;
+        width: calc(100% - 16px) !important;
+      }
+
+      /* 채팅을 펼치면 조작 버튼도 함께 위로 이동 */
+      #scene:has(> .jmc-scene-chat:not(.jmc-chat-collapsed))
+      #mobile-controls,
+      #scene:has(> .jmc-scene-chat:not(.jmc-chat-collapsed))
+      #mobile-actions {
+        bottom: 160px !important;
+      }
+    }
+  </style>
+
+
+<!-- PC 조작 안내 위치 변경 및 메타버스 화면 확대 -->
+<style>
+  @media screen and (min-width: 981px) {
+
+    /* 상단 제목 영역을 더 얇게 조정 */
+    .scene-wrap .scene-head {
+      position: relative !important;
+      min-height: 126px !important;
+      padding: 14px 22px !important;
+    }
+
+    /* 기존 조작 안내를 효과음 버튼 왼쪽으로 이동 */
+    .scene-wrap .scene-head > div:first-child > p:last-of-type {
+      position: absolute !important;
+      top: 87px !important;
+      right: 152px !important;
+      left: auto !important;
+
+      margin: 0 !important;
+      padding: 6px 10px !important;
+
+      background: rgba(12, 29, 46, 0.85);
+      border: 1px solid rgba(212, 183, 128, 0.4);
+      border-radius: 8px;
+
+      color: #e7cca0 !important;
+      font-size: 11px !important;
+      line-height: 18px !important;
+      white-space: nowrap !important;
+      z-index: 5;
+    }
+
+    /* 메타버스 3D 화면 확대 */
+    .scene-wrap #scene {
+      height: min(82dvh, 900px) !important;
+      min-height: 540px !important;
+    }
+
+  }
+</style>
+
+
+<!-- 모바일 상단 불필요한 안내 문구 숨기기 -->
+<style>
+  @media screen and (max-width: 980px), (pointer: coarse) {
+
+    /* 점프·앉기·마법공격 안내 문구 숨김 */
+    .scene-wrap .scene-head > div:first-child > p:last-of-type {
+      display: none !important;
+    }
+
+    /* 모바일 정보 펼치기 버튼 숨김 */
+    #jmc-right-toggle {
+      display: none !important;
+    }
+
+  }
+</style>
+
+
+<!-- 모바일 상단 메뉴 한 줄 정렬 -->
+<style>
+  @media screen and (max-width: 600px) {
+
+    header {
+      padding: 10px 8px !important;
+      gap: 6px !important;
+    }
+
+    /* 왼쪽 JMC 로고 크기 축소 */
+    header .logo {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 12px !important;
+      letter-spacing: 0 !important;
+      line-height: 1.2;
+    }
+
+    /* 모바일에서 작은 영문 설명 숨김 */
+    header .logo small {
+      display: none !important;
+    }
+
+    /* LIVE / 접속자 / 캐릭터 설정 한 줄 */
+    header .top {
+      display: flex !important;
+      flex: 0 0 auto;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      gap: 6px !important;
+      font-size: 10px !important;
+      white-space: nowrap !important;
+    }
+
+    header .top span {
+      flex: 0 0 auto;
+      white-space: nowrap !important;
+    }
+
+    header .top button {
+      flex: 0 0 auto;
+      padding: 7px 8px !important;
+      font-size: 10px !important;
+      white-space: nowrap !important;
+    }
+  }
+</style>
+
+
+<!-- 모바일 채팅창과 조작 버튼 겹침 방지 -->
+<style>
+  @media (max-width: 980px), (pointer: coarse) {
+
+    /* 채팅이 접혀 있을 때 */
+    #scene #mobile-actions {
+      bottom: 60px !important;
+    }
+
+    #scene #mobile-controls {
+      bottom: 2px !important;
+    }
+
+    /* 채팅을 펼쳤을 때: 버튼을 위로 이동 */
+    #scene:has(
+      > .jmc-scene-chat:not(.jmc-chat-collapsed)
+    ) #mobile-actions {
+      bottom: 170px !important;
+    }
+
+    #scene:has(
+      > .jmc-scene-chat:not(.jmc-chat-collapsed)
+    ) #mobile-controls {
+      bottom: 112px !important;
+    }
+
+    /* 채팅창을 크게 펼치면 조작 버튼 임시 숨김 */
+    #scene:has(
+      > .jmc-scene-chat.jmc-chat-large
+    ) #mobile-actions,
+    #scene:has(
+      > .jmc-scene-chat.jmc-chat-large
+    ) #mobile-controls {
+      display: none !important;
+    }
+  }
+
+  /* 작은 스마트폰에서 방향키의 실제 아랫선 보정 */
+  @media (max-width: 600px) {
+
+    #scene #mobile-controls {
+      bottom: 12px !important;
+    }
+
+    #scene:has(
+      > .jmc-scene-chat:not(.jmc-chat-collapsed)
+    ) #mobile-controls {
+      bottom: 122px !important;
+    }
+  }
+</style>
+
+
+<!-- 모바일 방향키 정렬 및 HP 체력바 축소 -->
+<style>
+  @media (max-width: 980px), (pointer: coarse) {
+
+    /* 방향키 아래의 보이지 않는 여백 제거 */
+    #scene #mobile-controls {
+      height: 110px !important;
+    }
+
+    /* 모바일 HP 체력바 전체 크기 축소 */
+    #scene #jmc-hp-hud {
+      left: 8px !important;
+      top: 8px !important;
+
+      width: 44px !important;
+      height: 126px !important;
+      min-height: 0 !important;
+      max-height: 126px !important;
+
+      padding: 6px 2px !important;
+      gap: 4px !important;
+
+      border-radius: 10px !important;
+      font-size: 9px !important;
+    }
+
+    /* HP 제목 크기 축소 */
+    #scene #jmc-hp-hud > div:first-child {
+      font-size: 9px !important;
+    }
+
+    /* 100/100 숫자 크기 축소 */
+    #scene #jmc-hp-text {
+      font-size: 9px !important;
+    }
+
+    /* 초록색 세로 체력 게이지 축소 */
+    #scene #jmc-hp-hud > div:last-child {
+      width: 14px !important;
+      min-height: 0 !important;
+      border-radius: 9px !important;
+    }
+
+  }
+</style>
+
+
+<!-- 모바일 HP 체력바 디자인 정렬 -->
+<style>
+  @media (max-width: 980px), (pointer: coarse) {
+
+    /* HP 체력바 전체 */
+    #scene #jmc-hp-hud {
+      left: 8px !important;
+      top: 8px !important;
+
+      width: 52px !important;
+      height: 145px !important;
+      min-height: 0 !important;
+      max-height: 145px !important;
+
+      padding: 9px 4px !important;
+      gap: 5px !important;
+
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+
+      border-radius: 12px !important;
+      background: rgba(8, 20, 33, 0.94) !important;
+    }
+
+    /* ❤️ HP 제목 */
+    #scene #jmc-hp-hud > div:first-child {
+      width: 100% !important;
+      text-align: center !important;
+      font-size: 10px !important;
+      font-weight: 800 !important;
+      line-height: 16px !important;
+      white-space: nowrap !important;
+    }
+
+    /* 100/100 체력 수치 */
+    #scene #jmc-hp-text {
+      width: 100% !important;
+      text-align: center !important;
+      font-size: 10px !important;
+      font-weight: 700 !important;
+      line-height: 14px !important;
+      letter-spacing: 0 !important;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap !important;
+    }
+
+    /* 세로 체력 게이지 */
+    #scene #jmc-hp-hud > div:last-child {
+      width: 15px !important;
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      margin-top: 3px !important;
+      border-radius: 10px !important;
+    }
+
+    /* 게이지 내부 색상 막대 */
+    #scene #jmc-hp-fill {
+      border-radius: 8px !important;
+    }
+
+  }
+</style>
+
+
+<!-- 모바일 점프 버튼 및 HP 체력바 내부 정렬 개선 -->
+<style>
+  @media (max-width: 980px), (pointer: coarse) {
+
+    /* A 마법 및 SPACE 점프 버튼 */
+    #scene #mobile-actions .mobile-action-btn {
+      box-sizing: border-box !important;
+      width: 70px !important;
+      height: 58px !important;
+      min-width: 70px !important;
+      min-height: 58px !important;
+      padding: 6px 4px !important;
+
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 4px !important;
+
+      text-align: center !important;
+      border-radius: 12px !important;
+    }
+
+    /* 버튼 안의 A 및 SPACE 문자 */
+    #scene #mobile-actions .mobile-action-btn strong {
+      display: block !important;
+      width: 100% !important;
+      text-align: center !important;
+      font-size: 16px !important;
+      line-height: 18px !important;
+      white-space: nowrap !important;
+    }
+
+    /* SPACE 글자만 조금 작게 */
+    #scene #mobile-actions
+    .mobile-action-btn[data-action="jump"] strong {
+      font-size: 12px !important;
+      letter-spacing: -0.3px !important;
+    }
+
+    /* 마법 및 점프 설명 */
+    #scene #mobile-actions .mobile-action-btn small {
+      display: block !important;
+      width: 100% !important;
+      text-align: center !important;
+      font-size: 10px !important;
+      line-height: 13px !important;
+      white-space: nowrap !important;
+    }
+
+    /* HP 바 외부 테두리 */
+    #scene #jmc-hp-hud {
+      box-sizing: border-box !important;
+      width: 60px !important;
+      height: 145px !important;
+      min-height: 0 !important;
+      max-height: 145px !important;
+
+      padding: 8px 5px !important;
+      gap: 5px !important;
+
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+
+      border-radius: 12px !important;
+    }
+
+    /* 하트와 HP 문구 */
+    #scene #jmc-hp-hud > div:first-child {
+      display: block !important;
+      width: 100% !important;
+      flex: 0 0 auto !important;
+
+      text-align: center !important;
+      font-size: 10px !important;
+      font-weight: 800 !important;
+      line-height: 16px !important;
+      white-space: nowrap !important;
+    }
+
+    /* HP 숫자 */
+    #scene #jmc-hp-text {
+      display: block !important;
+      width: 100% !important;
+      flex: 0 0 auto !important;
+
+      text-align: center !important;
+      font-size: 10px !important;
+      font-weight: 700 !important;
+      line-height: 14px !important;
+      letter-spacing: -0.3px !important;
+      white-space: nowrap !important;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 세로 체력 게이지 중앙 배치 */
+    #scene #jmc-hp-hud > div:last-child {
+      width: 17px !important;
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      margin: 2px auto 0 !important;
+      border-radius: 10px !important;
+    }
+  }
+</style>
+
+<!-- 모바일 사용자 HP 바 황금비율 최적화 -->
+<style>
+  @media (max-width: 980px), (pointer: coarse) {
+
+    /* 가로:세로 = 1:1.618 */
+    #scene #jmc-hp-hud {
+      --hp-mobile-width: clamp(50px, 14vw, 58px);
+
+      width: var(--hp-mobile-width) !important;
+      height: calc(var(--hp-mobile-width) * 1.618) !important;
+
+      min-height: 0 !important;
+      max-height: none !important;
+
+      left: 8px !important;
+      top: 42px !important;
+
+      padding: 5px 3px !important;
+      gap: 2px !important;
+
+      box-sizing: border-box !important;
+      border-radius: 10px !important;
+
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+    }
+
+    /* 하트와 HP 제목 */
+    #scene #jmc-hp-hud > div:first-child {
+      font-size: 9px !important;
+      line-height: 12px !important;
+      text-align: center !important;
+    }
+
+    /* 사용자 체력 숫자 */
+    #scene #jmc-hp-text {
+      font-size: 9px !important;
+      line-height: 12px !important;
+      letter-spacing: -0.3px !important;
+      text-align: center !important;
+    }
+
+    /* 세로 체력 게이지 */
+    #scene #jmc-hp-hud > div:last-child {
+      width: 13px !important;
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
+      margin: 2px auto 0 !important;
+      border-radius: 7px !important;
+    }
+
+    #scene #jmc-hp-fill {
+      border-radius: 6px !important;
+    }
+
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+  }
+}
+</script>
+  
+<!-- JMC 헤더 최종 수평·수직 정렬 -->
+<style>
+/* 넓은 PC 화면 */
+@media (min-width: 1501px) {
+
+  html body.jmc-compact-header header {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-height: 86px !important;
+    padding: 12px 22px !important;
+    gap: 14px !important;
+  }
+
+  /* 왼쪽 로고 */
+  html body.jmc-compact-header header .logo {
+    flex: 0 0 auto !important;
+    font-size: 24px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* 오른쪽 메뉴 전체 한 줄 정렬 */
+  html body.jmc-compact-header header .top {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 12px !important;
+    width: auto !important;
+    margin-left: auto !important;
+    white-space: nowrap !important;
+  }
+
+  /* LIVE / 접속자 높이 맞춤 */
+  html body.jmc-compact-header header .top > .live,
+  html body.jmc-compact-header header .top > span:not(.live) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 38px !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+  }
+
+  /* 시간 및 효과음 컨테이너 */
+  html body.jmc-compact-header #jmc-header-tools,
+  html body.jmc-compact-header #jmc-header-tools-line {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    gap: 12px !important;
+  }
+
+  /* 모든 버튼을 정확히 같은 높이로 */
+  html body.jmc-compact-header #lounge-clock,
+  html body.jmc-compact-header #jmc-sfx-toggle,
+  html body.jmc-compact-header header #rename {
+    position: static !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    border-radius: 9px !important;
+  }
+
+  /* 조작키 안내는 화면 정중앙 */
+  html body.jmc-compact-header #jmc-header-help {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translate(-50%, -50%) !important;
+
+    display: block !important;
+    width: max-content !important;
+    margin: 0 !important;
+    padding: 7px 10px !important;
+
+    font-size: 12px !important;
+    line-height: 1.3 !important;
+    font-weight: 600 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+
+    color: #c3d5e7 !important;
+    background: rgba(11, 27, 43, 0.75) !important;
+    border-radius: 7px !important;
+  }
+}
+
+/* 태블릿과 모바일: 겹침 방지 */
+@media (max-width: 1500px) {
+
+  html body.jmc-compact-header header {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+  }
+
+  html body.jmc-compact-header header .top {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+
+  html body.jmc-compact-header #jmc-header-tools {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    gap: 6px !important;
+  }
+
+  html body.jmc-compact-header #jmc-header-tools-line {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+
+  html body.jmc-compact-header #jmc-header-help {
+    position: static !important;
+    transform: none !important;
+    order: -1 !important;
+    display: block !important;
+    margin: 0 auto !important;
+    text-align: center !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    white-space: normal !important;
+  }
+
+  html body.jmc-compact-header #lounge-clock,
+  html body.jmc-compact-header #jmc-sfx-toggle,
+  html body.jmc-compact-header header #rename {
+    position: static !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 0 9px !important;
+    font-size: 11px !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+  }
+}
+</style>
+
+<!-- 모바일 조작키 설명 숨김 -->
+<style>
+  @media (max-width: 980px), (pointer: coarse) {
+    html body #jmc-header-help {
+      display: none !important;
+    }
+  }
+</style>
+<style>
+  /* PC에서 큰 채팅창과 미사일 아이콘 겹침 방지 */
+  @media screen and (min-width: 981px) and (pointer: fine) {
+
+    html body #scene > .jmc-scene-chat.jmc-chat-stage-2 {
+      left: 110px !important;
+      width: min(354px, calc(100% - 124px)) !important;
+      right: auto !important;
+    }
+
+  }
+</style>
+
+
+
+<!-- JMC 헤더 황금비율 디자인 최적화 -->
+<style>
+/* =====================================
+   PC: 균형 잡힌 한 줄 헤더
+   글자 크기 기준: 10 / 16 / 26
+===================================== */
+
+html body.jmc-compact-header header {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+
+  min-height: 80px !important;
+  padding: 10px 24px !important;
+  gap: 20px !important;
+}
+
+/* 왼쪽 브랜드 로고 */
+html body.jmc-compact-header header .logo {
+  flex: 0 0 auto !important;
+  font-size: 26px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 1px !important;
+}
+
+html body.jmc-compact-header header .logo small {
+  font-size: 10px !important;
+  letter-spacing: 2px !important;
+  line-height: 1.5 !important;
+  margin-top: 5px !important;
+}
+
+/* 오른쪽 메뉴 정렬 */
+html body.jmc-compact-header header .top {
+  display: grid !important;
+  grid-template-columns:
+    max-content max-content max-content max-content;
+  align-items: center !important;
+  justify-content: end !important;
+  column-gap: 16px !important;
+  row-gap: 0 !important;
+
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+
+  font-size: 14px !important;
+  line-height: 1.3 !important;
+}
+
+/* LIVE 및 접속자 */
+html body.jmc-compact-header header .top > .live,
+html body.jmc-compact-header header .top > span:not(.live) {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+}
+
+/* 시간 및 효과음 묶음 */
+html body.jmc-compact-header #jmc-header-tools {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+
+  gap: 5px !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+
+html body.jmc-compact-header #jmc-header-tools-line {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+
+  gap: 8px !important;
+  width: auto !important;
+}
+
+/* 시간, 효과음, 설정 버튼 높이 통일 */
+html body.jmc-compact-header #lounge-clock,
+html body.jmc-compact-header #jmc-sfx-toggle,
+html body.jmc-compact-header header #rename {
+  box-sizing: border-box !important;
+  height: 36px !important;
+  min-height: 36px !important;
+
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  padding: 0 12px !important;
+  border-radius: 9px !important;
+
+  font-size: 13px !important;
+  line-height: 1 !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+
+/* 효과음 버튼은 헤더 안에서만 표시 */
+html body.jmc-compact-header #jmc-sfx-toggle {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  margin: 0 !important;
+}
+
+/* 조작키 안내 */
+html body.jmc-compact-header #jmc-header-help {
+  display: block !important;
+  position: static !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+
+  font-size: 10px !important;
+  line-height: 1.5 !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.1px !important;
+
+  color: #98afc4 !important;
+  text-align: right !important;
+  white-space: nowrap !important;
+}
+
+/* =====================================
+   모바일: 글자를 줄이고 줄바꿈 정렬
+===================================== */
+@media (max-width: 980px), (pointer: coarse) {
+
+  html body.jmc-compact-header header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+
+    min-height: 0 !important;
+    padding: 10px 12px !important;
+    gap: 9px !important;
+  }
+
+  html body.jmc-compact-header header .logo {
+    width: 100% !important;
+    font-size: 16px !important;
+    letter-spacing: 0.4px !important;
+  }
+
+  html body.jmc-compact-header header .logo small {
+    font-size: 9px !important;
+    letter-spacing: 1px !important;
+  }
+
+  html body.jmc-compact-header header .top {
+    display: grid !important;
+    grid-template-columns: auto 1fr auto !important;
+    grid-template-areas:
+      "live online setting"
+      "tools tools tools" !important;
+
+    width: 100% !important;
+    gap: 8px !important;
+    justify-content: stretch !important;
+
+    white-space: normal !important;
+  }
+
+  html body.jmc-compact-header header .top > .live {
+    grid-area: live;
+  }
+
+  html body.jmc-compact-header header .top > span:not(.live) {
+    grid-area: online;
+  }
+
+  html body.jmc-compact-header header #rename {
+    grid-area: setting;
+    height: 32px !important;
+    min-height: 32px !important;
+    font-size: 11px !important;
+    padding: 0 9px !important;
+  }
+
+  html body.jmc-compact-header #jmc-header-tools {
+    grid-area: tools;
+    width: 100% !important;
+    align-items: flex-end !important;
+    gap: 4px !important;
+  }
+
+  html body.jmc-compact-header #jmc-header-tools-line {
+    width: 100% !important;
+    justify-content: flex-end !important;
+    gap: 7px !important;
+  }
+
+  html body.jmc-compact-header #lounge-clock,
+  html body.jmc-compact-header #jmc-sfx-toggle {
+    height: 31px !important;
+    min-height: 31px !important;
+    padding: 0 9px !important;
+    font-size: 11px !important;
+  }
+
+  html body.jmc-compact-header
+  header .top > .live,
+  html body.jmc-compact-header
+  header .top > span:not(.live) {
+    font-size: 12px !important;
+  }
+
+  html body.jmc-compact-header #jmc-header-help {
+    font-size: 10px !important;
+    line-height: 1.4 !important;
+  }
+}
+</style>
+
+  <!-- MarketTrace BTC 청산 히트맵 이미지: 기존 청산맵 패널 대체 -->
+  <style>
+    #markettrace-liquidation-panel { min-width: 0; }
+    #markettrace-liquidation-panel .mt-map-shell {
+      position: relative;
+      border: 1px solid #283849;
+      background: #090f19;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    #markettrace-liquidation-panel .mt-map-link {
+      display: block;
+      text-decoration: none;
+    }
+    #markettrace-liquidation-panel .mt-map-image {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1200 / 630;
+      object-fit: contain;
+      background: #090f19;
+    }
+    #markettrace-liquidation-panel .mt-map-error {
+      display: none;
+      padding: 28px 16px;
+      color: #c3d5e7;
+      text-align: center;
+      font: 13px/1.7 Arial, sans-serif;
+    }
+    #markettrace-liquidation-panel .mt-map-error a,
+    #markettrace-liquidation-panel .mt-map-note a { color: #8bd1ff; }
+    #markettrace-liquidation-panel .mt-map-note {
+      margin: 10px 2px 0;
+      color: #a8bfd2;
+      font: 12px/1.6 Arial, sans-serif;
+    }
+  </style>
+
+<!-- 헤더의 중복 캐릭터 설정 버튼 숨김: app.js의 #rename 이벤트는 유지 -->
+<style id="polyverse-single-character-settings-button">
+  html body > header #rename,
+  html body.jmc-compact-header > header #rename {
+    display: none !important;
+  }
+</style>
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      ◈ JMC <span>INVEST LOUNGE</span>
+      <small>METAVERSE · LIVE CRYPTO</small>
+    </div>
+
+    <div class="top">
+      <span class="live">● LIVE</span>
+      <span>접속자 <b id="online">0</b>명</span>
+      <button id="rename" type="button">캐릭터 설정</button>
+      <button id="jmc-mobile-google-login" type="button" aria-label="Google 계정으로 로그인">Google 로그인</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- 메타버스 공간 -->
+    <section class="scene-wrap">
+
+      <div class="scene-head">
+        <div>
+          <span class="eyebrow">
+            JMC METAVERSE REST LOUNGE
+          </span>
+
+          <div class="lounge-title-row">
+            <h1>JMC 휴식공간</h1>
+            <span id="lounge-clock" role="timer" aria-label="한국시간">--:--:-- KST</span>
+          </div>
+
+          <p>
+            투자자들이 함께 쉬고 대화하는 가상 라운지
+          </p>
+
+          <p>
+            점프 : SPACE / 앉기 : C / 공격 : A
+          </p>
+        </div>
+
+        <span class="pill">VIRTUAL LOUNGE</span>
       </div>
-      <p style="color:#d9b779;margin:20px 0 8px">🐋 고래의 결정</p>
-      <div id="jmc-inventory-slots"
-        style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px"></div>
-      <p id="jmc-inventory-count"
-        style="text-align:center;color:#d4dceb;font-size:13px"></p>
-      <button type="button" id="jmc-inventory-craft"
-        style="width:100%;padding:13px;background:#dfc18d;color:#192838;border:0;border-radius:10px;font-weight:800;cursor:pointer">
-        5개 조합하기
+
+      <div id="scene">
+
+        <!-- 모바일 이동 방향키 -->
+        <div
+          id="mobile-controls"
+          aria-label="모바일 이동 방향키"
+        >
+
+          <button
+            class="move-btn up"
+            data-key="w"
+            type="button"
+            aria-label="앞으로 이동"
+          >▲</button>
+
+          <button
+            class="move-btn left"
+            data-key="arrowleft"
+            type="button"
+            aria-label="왼쪽 이동"
+          >◀</button>
+
+          <button
+            class="move-btn down"
+            data-key="s"
+            type="button"
+            aria-label="뒤로 이동"
+          >▼</button>
+
+          <button
+            class="move-btn right"
+            data-key="d"
+            type="button"
+            aria-label="오른쪽 이동"
+          >▶</button>
+
+        </div>
+
+        <!-- 모바일 액션 버튼 -->
+        <div
+          id="mobile-actions"
+          aria-label="모바일 캐릭터 액션"
+        >
+
+<!-- A : 공격 -->
+<button
+  class="mobile-action-btn"
+  data-action="magic"
+  type="button"
+  aria-label="공격"
+>
+  <strong>A</strong>
+  <small>공격</small>
+</button>
+
+          <!-- SPACE : 점프 -->
+          <button
+            class="mobile-action-btn"
+            data-action="jump"
+            type="button"
+            aria-label="점프"
+          >
+            <strong>SPACE</strong>
+            <small>점프</small>
+          </button>
+
+        </div>
+
+      </div>
+
+      <button
+        id="calendar-scene-button"
+        type="button"
+        aria-label="미국 중요 경제지표 캘린더 보기"
+      >
+        🇺🇸 미국 경제지표 ★★★
+        <span>캘린더 열기</span>
       </button>
-      <p id="jmc-inventory-notice"
-        style="line-height:1.6;color:#b5c8df;font-size:12px"></p>
-      <hr style="border:0;border-top:1px solid #344358;margin:18px 0">
 
-      <strong style="font-size:16px">
-        🎁 내 행운의 선물상자
-      </strong>
+      <div class="scene-bottom">
+        <span id="my-profile">캐릭터 설정 대기</span>
+        <span id="connection">서버 연결 중</span>
+      </div>
 
-      <p style="font-size:12px;color:#b5c8df">
-        선물상자를 한 번 누르면 개봉 확인창이 나타납니다.
-        승인하면 즉시 개봉하고 기프티콘을 확인할 수 있습니다.
+    </section>
+
+    <!-- 커뮤니티 및 시장 정보 -->
+    <aside>
+
+      <!-- 경제 캘린더 위: MarketTrace BTC 청산 히트맵 이미지 -->
+      <section class="panel" id="markettrace-liquidation-panel">
+        <div class="panel-head">
+          <h2>BTC LIQUIDATION HEATMAP</h2>
+          <span>MARKETTRACE · BTC</span>
+        </div>
+        <div class="mt-map-shell">
+          <a
+            class="mt-map-link"
+            href="https://markettrace.ai/perpetuals/liquidation-heatmap"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="MarketTrace BTC 청산 히트맵 원본 열기"
+          >
+            <img
+              class="mt-map-image"
+              id="jmc-markettrace-liquidation-image"
+              src="https://markettrace.ai/og/liquidation-heatmap/btc.png"
+              alt="MarketTrace BTC 청산 히트맵"
+              width="1200"
+              height="630"
+              loading="lazy"
+              referrerpolicy="strict-origin-when-cross-origin"
+            >
+          </a>
+          <div class="mt-map-error" id="jmc-markettrace-liquidation-error" role="status">
+            청산맵 이미지를 불러오지 못했습니다.<br>
+            <a href="https://markettrace.ai/perpetuals/liquidation-heatmap" target="_blank" rel="noopener noreferrer">MarketTrace에서 직접 확인하기</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 경제 캘린더: PC에만 표시 -->
+      <section
+        class="panel econ-panel"
+        id="econ-panel"
+      >
+
+        <div class="panel-head">
+          <h2>🇺🇸 US ECONOMIC CALENDAR</h2>
+          <span>HIGH IMPACT ★★★</span>
+        </div>
+
+        <p class="econ-desc">
+          인베스팅닷컴 공식 경제 캘린더 · 미국 지표 · 중요도 높음
+        </p>
+
+        <div class="econ-frame">
+          <iframe
+            id="investing-calendar"
+            title="인베스팅닷컴 미국 경제 캘린더"
+            loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin"
+            scrolling="yes"
+          ></iframe>
+        </div>
+
+      </section>
+
+      <!-- 실시간 채팅 -->
+      <section class="panel chat-panel">
+
+        <div class="panel-head">
+          <h2>LIVE CHAT</h2>
+          <span>COMMUNITY</span>
+        </div>
+
+        <div id="messages"></div>
+
+        <form id="chat-form">
+          <input
+            id="chat-input"
+            maxlength="180"
+            placeholder="투자자들과 대화해 보세요"
+            autocomplete="off"
+          >
+          <button type="submit">전송</button>
+        </form>
+
+      </section>
+
+      <!-- 암호화폐 시세 -->
+      <section class="panel">
+
+        <div class="panel-head">
+          <h2>LIVE CANDLE MARKET</h2>
+          <span>BTC / ETH / SOL / XRP</span>
+        </div>
+
+        <div id="assets"></div>
+
+        <p class="disclaimer">
+          Coinbase USD 시세 기준 · 데이터는 지연되거나 일시적으로 제공되지 않을 수 있습니다.
+        </p>
+
+      </section>
+
+      <!-- 시장 심리 투표 -->
+      <section class="panel">
+
+        <div class="panel-head">
+          <h2>MARKET SENTIMENT</h2>
+          <span>LONG / SHORT</span>
+        </div>
+
+        <p class="sub">
+          지금 시장 방향은?
+        </p>
+
+        <div class="vote-buttons">
+          <button
+            id="long"
+            type="button"
+          >▲ LONG</button>
+
+          <button
+            id="short"
+            type="button"
+          >▼ SHORT</button>
+        </div>
+
+        <div class="bar">
+          <div id="longbar"></div>
+        </div>
+
+        <div class="vote-label">
+          <span id="longpct">50% LONG</span>
+          <span id="shortpct">50% SHORT</span>
+        </div>
+
+      </section>
+
+    </aside>
+
+  </main>
+
+  <!-- 캐릭터 선택 화면 -->
+  <div id="profile-modal" class="modal" hidden>
+
+    <div class="profile-card">
+
+      <span class="eyebrow">
+        WELCOME TO JMC
+      </span>
+
+      <h2>나만의 3D 동물 캐릭터</h2>
+
+      <p>
+        닉네임을 입력하고 10종의 동물 또는 특별 캐릭터를 선택하세요.
+        미리보기 캐릭터를 손가락이나 마우스로 돌려볼 수 있습니다.
       </p>
 
-      <div id="jmc-gift-boxes"
-        style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0">
-      </div>
+      <label for="nickname">
+        닉네임
+      </label>
 
-      <hr style="border:0;border-top:1px solid #344358;margin:18px 0">
+      <input
+        id="nickname"
+        type="text"
+        maxlength="16"
+        placeholder="닉네임을 입력하세요"
+        autocomplete="off"
+      >
 
-      <strong style="font-size:16px">
-        🎟️ 내 기프티콘
-      </strong>
+      <div class="preview-wrap">
 
-      <div id="jmc-my-coupons"
-        style="font-size:12px;line-height:1.65;margin-top:12px">
-      </div>
+        <div id="animal-preview"></div>
 
-<div id="jmc-inventory-history" hidden
-  style="display:none">
-</div>
-    `;
-
-    document.body.append(toggle, panel);
-
-    // 모바일: 가방 이모지 없이 ITEM / 숫자 2줄.
-    // PC: 가방 아이콘 포함. 모바일 버튼은 정확히 42px 높이.
-    const style = document.createElement('style');
-    style.textContent = `
-      #jmc-inventory-toggle .jmc-item-content {
-        display:flex;
-        flex-direction:column;
-        align-items:center;
-        justify-content:center;
-        gap:2px;
-        width:100%;
-        height:100%;
-        margin:0;
-        padding:0;
-        box-sizing:border-box;
-        line-height:1;
-      }
-      #jmc-inventory-toggle .jmc-item-icon {
-        display:block;
-        height:19px;
-        line-height:19px;
-        font-size:17px;
-      }
-      #jmc-inventory-toggle .jmc-item-label {
-        display:block;
-        height:12px;
-        line-height:12px;
-        font-size:10px;
-        font-weight:800;
-        letter-spacing:.4px;
-        color:#f5cf87;
-      }
-      #jmc-inventory-toggle .jmc-item-count {
-        display:block;
-        height:18px;
-        line-height:18px;
-        font-size:16px;
-        font-weight:800;
-        color:#fff;
-        font-variant-numeric:tabular-nums;
-      }
-      @media (max-width:980px), (pointer:coarse) {
-        #jmc-inventory-toggle .jmc-item-icon { display:none !important; }
-        #jmc-inventory-toggle .jmc-item-content { gap:2px; }
-        #jmc-inventory-toggle .jmc-item-label { font-size:10px; }
-        #jmc-inventory-toggle .jmc-item-count { font-size:15px; }
-      }
-    `;
-    document.head.appendChild(style);
-
-    const craftButton = $('jmc-inventory-craft');
-    const note = $('jmc-inventory-notice');
-       let state = {
-      enabled: false,
-      count: 0,
-      crafts: [],
-      boxes: [],
-      coupons: []
-    };
-
-    let openingBoxId = null;
-    let craftPending = false;
-    let craftTimeoutId = null;
-
-    function finishCraftRequest() {
-      if (craftTimeoutId !== null) {
-        clearTimeout(craftTimeoutId);
-        craftTimeoutId = null;
-      }
-      craftPending = false;
-      craftButton.textContent = '5개 조합하기';
-      renderCraftButton();
-    }
-
-    function renderCraftButton() {
-      const count = Math.max(0, Math.floor(Number(state.count) || 0));
-      const available = state.enabled === true && count >= REQUIRED_COUNT;
-      craftButton.disabled = craftPending || !available;
-      craftButton.style.opacity = craftButton.disabled ? '.45' : '1';
-      craftButton.style.cursor = craftButton.disabled ? 'not-allowed' : 'pointer';
-      craftButton.textContent = craftPending ? '조합 처리 중...' : '5개 조합하기';
-    }
-
-    function isMobile() {
-      return window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
-    }
-
-    // PC: HP 아래, 모바일: 게임 화면 왼쪽 상단. 숨겨진 HP는 기준으로 사용하지 않는다.
-    function alignInventoryToHp() {
-      const mobile = isMobile();
-      const hp = $('jmc-hp-hud');
-      const scene = $('scene');
-      const hpRect = hp?.getBoundingClientRect();
-      const sceneRect = scene?.getBoundingClientRect();
-      const hpVisible = !!(hpRect && hpRect.width > 0 && hpRect.height > 0 &&
-        getComputedStyle(hp).display !== 'none' &&
-        getComputedStyle(hp).visibility !== 'hidden');
-      const buttonHeight = mobile ? 42 : 72;
-      const width = mobile ? 52 : (hpVisible ? hpRect.width : 62);
-      const gap = mobile ? 4 : 8;
-
-      let left, top;
-      if (mobile) {
-        // HP를 숨긴 모바일에서도 ITEM을 표시한다.
-        // 조이스틱의 화면 변화에 영향을 덜 받도록 장면 기준으로 고정한다.
-        left = Math.max(8, (sceneRect?.left ?? 0) + 8);
-        top = Math.max(8, (sceneRect?.top ?? 0) + 8);
-      } else if (hpVisible) {
-        left = hpRect.left;
-        top = hpRect.bottom + gap;
-      } else {
-        // PC에서 HP의 크기가 0이면 (0,0)을 사용하지 않고 게임 영역을 기준으로 한다.
-        left = Math.max(8, (sceneRect?.left ?? 0) + 12);
-        top = Math.max(8, (sceneRect?.top ?? 0) + 12);
-      }
-
-      left = Math.max(8, Math.min(Math.round(left), Math.max(8, window.innerWidth - width - 8)));
-      top = Math.max(8, Math.min(Math.round(top), Math.max(8, window.innerHeight - buttonHeight - 8)));
-
-      // 이전 모바일 보정 스크립트가 남긴 important 좌표도 덮어쓴다.
-      toggle.style.setProperty('position', 'fixed', 'important');
-      toggle.style.setProperty('left', `${left}px`, 'important');
-      toggle.style.setProperty('top', `${top}px`, 'important');
-      toggle.style.setProperty('width', `${width}px`, 'important');
-      toggle.style.setProperty('height', `${buttonHeight}px`, 'important');
-      toggle.style.setProperty('min-height', `${buttonHeight}px`, 'important');
-      toggle.style.setProperty('padding', mobile ? '3px 2px' : '5px 2px', 'important');
-      toggle.style.setProperty('display', 'block', 'important');
-      toggle.style.setProperty('visibility', 'visible', 'important');
-      toggle.style.setProperty('opacity', '1', 'important');
-      toggle.style.setProperty('z-index', '9998', 'important');
-
-      if (mobile) {
-        const viewport = window.visualViewport;
-        const vw = viewport?.width || window.innerWidth;
-        const vh = viewport?.height || window.innerHeight;
-        const panelWidth = Math.max(240, Math.min(350, vw - 16));
-        panel.style.width = `${panelWidth}px`;
-        panel.style.left = `${Math.max(8, (vw - panelWidth) / 2)}px`;
-        panel.style.top = `${Math.max(8, (vh - Math.min(vh - 32, 580)) / 2)}px`;
-        panel.style.maxHeight = `${Math.max(180, vh - 32)}px`;
-        panel.style.overflowY = 'auto';
-        return;
-      }
-
-      const panelWidth = Math.min(350, window.innerWidth - 20);
-      const belowTop = top + buttonHeight + gap;
-      const panelLeft = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - panelWidth - 8));
-      panel.style.width = `${panelWidth}px`;
-      panel.style.left = `${panelLeft}px`;
-      panel.style.top = `${Math.max(8, belowTop)}px`;
-      const panelTop = Number.parseFloat(panel.style.top) || 8;
-      panel.style.maxHeight = `${Math.max(100, window.innerHeight - panelTop - 8)}px`;
-    }
-
-    let alignmentPending = false;
-    function refreshInventoryPosition() {
-      if (alignmentPending) return;
-      alignmentPending = true;
-      requestAnimationFrame(() => {
-        alignmentPending = false;
-        alignInventoryToHp();
-      });
-    }
-
-    window.addEventListener('resize', refreshInventoryPosition);
-    window.addEventListener('scroll', refreshInventoryPosition, {passive:true});
-    window.visualViewport?.addEventListener('resize', refreshInventoryPosition);
-    window.addEventListener('load', refreshInventoryPosition);
-
-    // HP HUD가 뒤늦게 생성되거나 높이가 바뀌는 경우 위치 동기화.
-    const hpObserver = new ResizeObserver(refreshInventoryPosition);
-    const hp = $('jmc-hp-hud');
-    if (hp) {
-      hpObserver.observe(hp);
-    } else {
-      const observer = new MutationObserver(() => {
-        const node = $('jmc-hp-hud');
-        if (!node) return;
-        hpObserver.observe(node);
-        observer.disconnect();
-        refreshInventoryPosition();
-      });
-      observer.observe(document.body, {childList:true,subtree:true});
-    }
-    refreshInventoryPosition();
-
-    function createScaleIcon() {
-      const canvas = document.createElement('canvas');
-      canvas.width = 128;
-      canvas.height = 128;
-      canvas.style.cssText = 'width:34px;height:34px;display:block;margin:auto';
-
-      const ctx = canvas.getContext('2d');
-      const scale = new Path2D();
-      scale.moveTo(105, 13);
-      scale.bezierCurveTo(111, 33, 114, 67, 95, 88);
-      scale.bezierCurveTo(74, 109, 42, 113, 13, 116);
-      scale.bezierCurveTo(22, 87, 25, 57, 48, 39);
-      scale.bezierCurveTo(66, 25, 91, 24, 105, 13);
-      scale.closePath();
-
-      // 심해빛 외곽 발광
-      ctx.save();
-      ctx.shadowColor = '#00eaff';
-      ctx.shadowBlur = 17;
-      ctx.fillStyle = '#073c65';
-      ctx.fill(scale);
-      ctx.restore();
-
-      // 심해 남색과 청록색 그라디언트
-      const gradient = ctx.createLinearGradient(30, 20, 100, 112);
-      gradient.addColorStop(0, '#8fffff');
-      gradient.addColorStop(0.18, '#18b9e5');
-      gradient.addColorStop(0.38, '#126ca5');
-      gradient.addColorStop(0.65, '#123e79');
-      gradient.addColorStop(0.85, '#0a285a');
-      gradient.addColorStop(1, '#041329');
-      ctx.fillStyle = gradient;
-      ctx.fill(scale);
-
-      // 결정 표면의 심해 결
-      ctx.save();
-      ctx.clip(scale);
-      for (let i = 0; i < 5; i++) {
-        ctx.beginPath();
-        ctx.moveTo(30 + i * 9, 29 + i * 11);
-        ctx.bezierCurveTo(
-          55 + i * 6, 38 + i * 9,
-          84 + i * 3, 49 + i * 9,
-          108 - i * 4, 63 + i * 8
-        );
-        ctx.strokeStyle = i % 2 === 0
-          ? 'rgba(77,240,255,0.55)'
-          : 'rgba(174,181,255,0.35)';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-      }
-
-      // 수중 광택
-      const shine = ctx.createRadialGradient(47, 43, 2, 65, 65, 76);
-      shine.addColorStop(0, 'rgba(155,255,255,0.65)');
-      shine.addColorStop(0.35, 'rgba(0,217,255,0.18)');
-      shine.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = shine;
-      ctx.fillRect(0, 0, 128, 128);
-
-      const particles = [
-        [83,32,2.1], [93,47,1.5], [72,57,1.8],
-        [100,68,1.5], [54,78,1.7], [70,91,1.3], [37,97,1.4]
-      ];
-      for (const [x, y, r] of particles) {
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#8dfaff';
-        ctx.shadowColor = '#00eaff';
-        ctx.shadowBlur = 9;
-        ctx.fill();
-      }
-      ctx.restore();
-
-      ctx.save();
-      ctx.strokeStyle = '#48eaff';
-      ctx.lineWidth = 3;
-      ctx.shadowColor = '#00cfff';
-      ctx.shadowBlur = 8;
-      ctx.stroke(scale);
-      ctx.restore();
-      return canvas;
-    }
-
-    toggle.onclick = () => {
-      panel.hidden = !panel.hidden;
-      if (!panel.hidden) refreshInventoryPosition();
-    };
-    $('jmc-inventory-close').onclick = () => { panel.hidden = true; };
-
-    function render() {
-      const count = Math.max(0,Math.floor(Number(state.count)||0));
-      const enabled = state.enabled === true;
-
-      // 깨진 중복 템플릿을 제거한 단일 ITEM 버튼 구조.
-      toggle.innerHTML = `
-        <span class="jmc-item-content">
-          <span class="jmc-item-icon" aria-hidden="true">🎒</span>
-          <span class="jmc-item-label">ITEM</span>
-          <strong class="jmc-item-count">${count}</strong>
+        <span class="preview-hint">
+          ↔ 드래그하여 360° 회전
         </span>
-      `;
-      toggle.setAttribute('aria-label', `인벤토리 열기, 고래의 결정 ${count}개`);
-      $('jmc-inventory-count').textContent =
-        `보유 ${count}개 · 조합까지 ${Math.max(0, REQUIRED_COUNT-count)}개 필요`;
 
-      const slots = $('jmc-inventory-slots');
-      slots.replaceChildren();
-      for (let i=0;i<REQUIRED_COUNT;i++) {
-        const filled = i < Math.min(REQUIRED_COUNT,count);
-        const el = document.createElement('span');
-        el.style.cssText = `
-          display:flex;align-items:center;justify-content:center;
-          height:66px;border-radius:9px;
-          border:1px solid ${filled?'#58bce8':'#5b6e82'};
-          background:${filled?'#203f61':'#152336'};
-          box-shadow:${filled?'inset 0 0 12px rgba(44,170,240,.25)':'none'};
-          font-size:20px;
-        `;
-        if (filled) {
-          const icon = createScaleIcon();
-          icon.title = ITEM_NAME;
-          el.title = ITEM_NAME;
-          el.append(icon);
-        } else {
-          el.textContent = '·';
+      </div>
+
+      <div id="selected-animal-name">
+        아기물개
+      </div>
+
+      <label class="animal-title">
+        캐릭터 선택 · 동물 10종 + 특별 2종
+      </label>
+
+      <div
+        id="animal-grid"
+        class="animal-grid"
+      ></div>
+
+      <div
+        id="profile-error"
+        class="form-error"
+      ></div>
+
+      <button
+        id="enter-lounge"
+        class="enter-btn"
+        type="button"
+      >
+        JMC 라운지 입장하기
+      </button>
+
+      <button
+        id="cancel-profile"
+        class="cancel-btn"
+        type="button"
+        hidden
+      >
+        취소
+      </button>
+
+    </div>
+
+  </div>
+
+  <!-- 차트 상세 화면 -->
+  <div id="detail" class="modal" hidden>
+
+    <div class="modal-card">
+
+      <button
+        id="close"
+        type="button"
+      >✕</button>
+
+      <span class="eyebrow">
+        ASSET DETAIL
+      </span>
+
+      <h2 id="detail-name"></h2>
+
+      <div id="detail-price"></div>
+
+      <div class="chart-toolbar">
+
+        <button
+          data-range="1h"
+          type="button"
+        >
+          1시간
+        </button>
+
+        <button
+          data-range="1d"
+          class="selected"
+          type="button"
+        >
+          1일
+        </button>
+
+        <button
+          data-range="1w"
+          type="button"
+        >
+          1주
+        </button>
+
+      </div>
+
+      <canvas
+        id="detail-chart"
+        width="760"
+        height="360"
+      ></canvas>
+
+      <div id="chart-status"></div>
+
+      <p id="detail-note">
+        Coinbase OHLC 캔들 데이터 · 투자 참고용
+      </p>
+
+    </div>
+
+  </div>
+
+  <!-- 경제 캘린더 설정 -->
+  <script src="/investing-widget.js"></script>
+
+  <!-- 기존 메타버스 기능 -->
+<script
+  src="/inventory-ui.js?v=20261130-hud-restored-2"
+  defer
+></script>
+
+<script
+  type="module"
+  src="/app.js?v=giftmining-animal-face-clean-20261130-02"
+></script>
+  <!-- ======================================
+       모바일 액션 버튼 키보드 연결
+       ====================================== -->
+  <script>
+    (function () {
+
+      const mobileActionKeys = {
+        magic: {
+          key: 'a',
+          code: 'KeyA'
+        },
+
+        jump: {
+          key: ' ',
+          code: 'Space'
         }
-        slots.append(el);
-      }
-
-      renderCraftButton();
-note.textContent = enabled
-  ? `${ITEM_NAME} ${REQUIRED_COUNT}개를 조합하면 행운의 선물상자 1개가 생성됩니다.`
-  : '정식 아이템 보관을 사용하려면 서버에 PostgreSQL 연결이 필요합니다.';
-
-      renderGiftBoxes();
-      renderMyCoupons();
-
-      // 과거 교환 신청 기록만 별도 보관
-      const history = $('jmc-inventory-history');
-
-      history.replaceChildren();
-
-      if (!state.crafts?.length) {
-        history.textContent =
-          '이전 교환 신청 기록이 없습니다.';
-      } else {
-        for (const entry of state.crafts) {
-          const div = document.createElement('div');
-
-          div.style.cssText = `
-            padding:9px 0;
-            border-bottom:1px solid #354358;
-            overflow-wrap:anywhere;
-            white-space:pre-wrap;
-          `;
-
-          const parsedDate = entry.created_at
-            ? new Date(entry.created_at)
-            : null;
-
-          const date = parsedDate &&
-            Number.isFinite(parsedDate.getTime())
-              ? parsedDate.toLocaleString('ko-KR')
-              : '날짜 정보 없음';
-
-          const statusText =
-            entry.status === 'paid'
-              ? '✅ 지급 완료'
-              : '🕒 지급 대기';
-
-          div.textContent =
-            `${statusText} · ${date}\n교환번호: ${entry.id}`;
-
-          history.append(div);
-        }
-      }
-    }
-    // ========================================
-    // 행운의 선물상자 / 기프티콘 보관함
-    // ========================================
-
-    // 선물상자는 게임 화면 안의 전용 레이어에서 확인하고 개봉한다.
-    // 서버의 추첨·재고·소유권 검증은 기존 WebSocket 요청을 그대로 사용한다.
-    let boxRequestTimeout = null;
-    const gameScene = document.getElementById('scene');
-    const giftLayer = document.createElement('div');
-    giftLayer.id = 'jmc-gift-open-layer';
-    giftLayer.hidden = true;
-    giftLayer.setAttribute('role', 'dialog');
-    giftLayer.setAttribute('aria-modal', 'true');
-    giftLayer.setAttribute('aria-label', '아이템 조합 및 선물상자 개봉');
-    giftLayer.innerHTML = `
-      <div class="jmc-gift-dialog">
-        <div class="jmc-gift-emoji" aria-hidden="true">🎁</div>
-        <h2 id="jmc-gift-title">행운의 선물상자</h2>
-        <p id="jmc-gift-message">선물상자를 오픈하시겠습니까?</p>
-        <div id="jmc-gift-prize"></div>
-        <div class="jmc-gift-actions">
-          <button type="button" id="jmc-gift-cancel">취소</button>
-          <button type="button" id="jmc-gift-confirm">오픈하기</button>
-          <button type="button" id="jmc-gift-done" hidden>확인</button>
-        </div>
-      </div>`;
-    (gameScene || document.body).appendChild(giftLayer);
-
-    const giftStyle = document.createElement('style');
-    giftStyle.id = 'jmc-gift-open-style';
-    giftStyle.textContent = `
-      #jmc-gift-open-layer[hidden], #jmc-gift-open-layer [hidden] { display:none !important; }
-      #jmc-gift-open-layer {
-        position:${gameScene ? 'absolute' : 'fixed'};
-        inset:0; z-index:10050;
-        display:flex; align-items:center; justify-content:center;
-        box-sizing:border-box; padding:14px;
-        background:rgba(2,9,20,.84); backdrop-filter:blur(7px);
-        -webkit-backdrop-filter:blur(7px);
-        overflow-y:auto; overscroll-behavior:contain;
-        touch-action:pan-y;
-      }
-      #jmc-gift-open-layer .jmc-gift-dialog {
-        width:min(370px,100%); max-height:100%; overflow-y:auto;
-        box-sizing:border-box; padding:22px 16px;
-        border:1px solid #d9b977; border-radius:18px;
-        background:linear-gradient(165deg,#172c45,#0a1625);
-        color:#f7f1e6; text-align:center;
-        box-shadow:0 12px 48px #000b, 0 0 32px #d9b97722;
-        -webkit-overflow-scrolling:touch;
-      }
-      #jmc-gift-open-layer .jmc-gift-emoji {font-size:57px;line-height:1.3;margin-bottom:6px;}
-      #jmc-gift-open-layer h2 {margin:8px 0 12px;font-size:20px;color:#f5d79b;}
-      #jmc-gift-open-layer p {margin:10px 0 16px;font-size:14px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere;}
-      #jmc-gift-prize {font-size:15px;color:#fff;overflow-wrap:anywhere;}
-      #jmc-gift-prize img {display:block;max-width:100%;max-height:180px;object-fit:contain;margin:12px auto 6px;border-radius:8px;background:#fff;}
-      #jmc-gift-open-layer .jmc-gift-actions {display:flex;gap:9px;justify-content:center;margin-top:12px;}
-      #jmc-gift-open-layer button {flex:1;max-width:165px;min-height:45px;border:1px solid #c9ad7d;border-radius:10px;background:#20344b;color:#f5e5cb;font-size:14px;font-weight:800;cursor:pointer;touch-action:manipulation;}
-      #jmc-gift-confirm, #jmc-gift-done {background:#e4c588 !important;color:#162638 !important;}
-      #jmc-gift-open-layer button:disabled {opacity:.55;cursor:wait;}
-      @media (max-width:600px) {#jmc-gift-open-layer .jmc-gift-dialog {padding:17px 12px;} #jmc-gift-open-layer .jmc-gift-emoji {font-size:46px;} #jmc-gift-open-layer h2 {font-size:17px;}}
-    `;
-    document.head.appendChild(giftStyle);
-
-    const giftTitle = $('jmc-gift-title');
-    const giftMessage = $('jmc-gift-message');
-    const giftPrize = $('jmc-gift-prize');
-    const giftCancel = $('jmc-gift-cancel');
-    const giftConfirm = $('jmc-gift-confirm');
-    const giftDone = $('jmc-gift-done');
-    let selectedGiftBoxId = null;
-
-    function clearBoxRequestTimeout() {
-      if (boxRequestTimeout !== null) {
-        clearTimeout(boxRequestTimeout);
-        boxRequestTimeout = null;
-      }
-    }
-
-    function showGiftDialog(mode, message, coupon = null) {
-      giftLayer.hidden = false;
-      giftLayer.dataset.mode = mode;
-      giftTitle.textContent = mode === 'result'
-        ? '🎉 선물상자 개봉 완료!'
-        : mode === 'craft-result' ? '🎉 조합 성공!'
-        : mode.startsWith('craft-') ? '고래의 결정 조합'
-        : '행운의 선물상자';
-      giftLayer.querySelector('.jmc-gift-emoji').textContent = mode.startsWith('craft-') ? '💎' : '🎁';
-      giftMessage.textContent = message;
-      giftPrize.replaceChildren();
-      const isConfirm = mode === 'confirm' || mode === 'craft-confirm';
-      const isLoading = mode === 'loading' || mode === 'craft-loading';
-      giftCancel.hidden = !isConfirm;
-      giftConfirm.hidden = !isConfirm && !isLoading;
-      giftConfirm.disabled = isLoading;
-      giftConfirm.textContent = mode === 'craft-confirm' ? '조합하기'
-        : mode === 'craft-loading' ? '조합 처리 중...'
-        : mode === 'loading' ? '개봉 처리 중...' : '오픈하기';
-      giftDone.hidden = isConfirm || isLoading;
-      if (coupon && mode === 'result') {
-        const label = document.createElement('strong');
-        label.textContent = `${coupon.brand || ''} ${coupon.title || ''}`.trim() || '기프티콘 당첨';
-        giftPrize.appendChild(label);
-        if (typeof coupon.image_data === 'string' &&
-            /^data:image\/(?:png|jpeg|webp);base64,/.test(coupon.image_data)) {
-          const image = document.createElement('img');
-          image.src = coupon.image_data;
-          image.alt = '당첨 기프티콘 바코드';
-          giftPrize.appendChild(image);
-        }
-      }
-      if (gameScene) {
-        // 인벤토리는 화면을 가릴 수 있으므로 닫고 게임 화면에서 확인한다.
-        panel.hidden = true;
-        gameScene.scrollIntoView({block:'center',behavior:'auto'});
-      }
-    }
-
-    function closeGiftDialog() {
-      if (openingBoxId || craftPending) return; // 서버 처리 중 중복 요청 방지
-      giftLayer.hidden = true;
-      selectedGiftBoxId = null;
-      panel.hidden = false;
-      refreshInventoryPosition();
-    }
-
-    giftCancel.onclick = closeGiftDialog;
-    giftDone.onclick = closeGiftDialog;
-
-    function openGiftBox(boxId) {
-      if (!boxId || openingBoxId) return;
-      selectedGiftBoxId = boxId;
-      showGiftDialog('confirm', '행운의 선물상자를 오픈하시겠습니까?');
-    }
-
-    giftConfirm.onclick = () => {
-      if (giftLayer.dataset.mode === 'craft-confirm') {
-        if (craftPending || openingBoxId || !state.enabled || state.count < REQUIRED_COUNT) {
-          showGiftDialog('error', '조합 가능한 고래의 결정 수량을 확인해 주세요.');
-          return;
-        }
-        craftPending = true;
-        renderCraftButton();
-        showGiftDialog('craft-loading', '고래의 결정 5개를 조합하고 있습니다.');
-        craftTimeoutId = setTimeout(() => {
-          if (!craftPending) return;
-          finishCraftRequest();
-          showGiftDialog('error', '조합 결과를 확인하지 못했습니다.\n인벤토리를 확인한 후 다시 시도해 주세요.');
-        }, 15000);
-        window.dispatchEvent(new Event('jmc-inventory-craft'));
-        return;
-      }
-      if (!selectedGiftBoxId || openingBoxId) return;
-      const boxId = selectedGiftBoxId;
-      openingBoxId = boxId;
-      showGiftDialog('loading', '기프티콘 지급 결과를 확인하고 있습니다.');
-      // 서버 응답이 없으면 오류 안내. 중복 개봉을 자동 재요청하지 않는다.
-      clearBoxRequestTimeout();
-      boxRequestTimeout = setTimeout(() => {
-        if (!openingBoxId) return;
-        openingBoxId = null;
-        showGiftDialog('error', '서버 응답을 확인하지 못했습니다.\n인벤토리를 다시 확인한 후 재시도해 주세요.');
-      }, 20000);
-      window.dispatchEvent(new CustomEvent('jmc-inventory-box-open', {detail:{boxId}}));
-    };
-
-    function renderGiftBoxes() {
-      const container = $('jmc-gift-boxes');
-
-      container.replaceChildren();
-
-      const boxes = Array.isArray(state.boxes)
-        ? state.boxes
-        : [];
-
-      if (!boxes.length) {
-        const empty = document.createElement('p');
-        empty.textContent =
-          '보관 중인 선물상자가 없습니다.';
-        empty.style.cssText =
-          'grid-column:1/-1;color:#a7b9ce;font-size:12px';
-
-        container.append(empty);
-        return;
-      }
-
-      for (const box of boxes) {
-        const button = document.createElement('button');
-
-        button.type = 'button';
-        button.title = '한 번 눌러 선물상자 열기';
-        button.style.cssText = `
-          display:flex;
-          flex-direction:column;
-          align-items:center;
-          justify-content:center;
-          gap:7px;
-          padding:15px 5px;
-          min-height:110px;
-          border:1px solid #c5a66e;
-          border-radius:12px;
-          background:linear-gradient(145deg,#263b57,#15253a);
-          color:#fff;
-          cursor:pointer;
-          touch-action:manipulation;
-        `;
-
-        const icon = document.createElement('span');
-        icon.textContent = '🎁';
-        icon.style.fontSize = '37px';
-
-        const label = document.createElement('span');
-        label.textContent = '미개봉';
-        label.style.cssText =
-          'font-size:12px;font-weight:700;color:#f4d49f';
-
-        button.append(icon, label);
-
-        // PC 클릭과 iPhone 탭 모두 한 번으로 개봉 확인창 표시
-        button.setAttribute('aria-label', '행운의 선물상자 개봉 확인');
-        button.title = '한 번 눌러 선물상자 개봉';
-        button.addEventListener('click', () => openGiftBox(box.id));
-
-        container.append(button);
-      }
-    }
-
-    // 기프티콘 표시 상태만 브라우저에 저장. 지급받은 쿠폰 원본은 서버에 보존한다.
-    const COUPON_VIEW_KEY = 'jmc-coupon-view-v1';
-    const COUPON_PAGE_SIZE = 5;
-    let couponTab = 'active';
-    let couponPage = 1;
-    let expandedCouponId = null;
-    let couponView = {};
-    try {
-      const stored = JSON.parse(localStorage.getItem(COUPON_VIEW_KEY) || '{}');
-      if (stored && typeof stored === 'object' && !Array.isArray(stored)) couponView = stored;
-    } catch {}
-
-    function setCouponView(id, value) {
-      couponView[String(id)] = value;
-      try { localStorage.setItem(COUPON_VIEW_KEY, JSON.stringify(couponView)); }
-      catch (error) { console.warn('[JMC] 기프티콘 보기 상태 저장 실패:', error); }
-      couponPage = 1;
-      expandedCouponId = null;
-      renderMyCoupons();
-    }
-
-    function couponButton(label, onClick, primary = false) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = label;
-      button.style.cssText = `
-        padding:9px 10px;border-radius:8px;cursor:pointer;font-size:12px;
-        font-weight:700;border:1px solid ${primary ? '#d8ba80' : '#526780'};
-        background:${primary ? '#d8ba80' : '#15283e'};
-        color:${primary ? '#172638' : '#eff5fb'};
-        touch-action:manipulation;
-      `;
-      button.addEventListener('click', onClick);
-      return button;
-    }
-
-    function renderMyCoupons() {
-      const container = $('jmc-my-coupons');
-      if (!container) return;
-      container.replaceChildren();
-
-      const coupons = Array.isArray(state.coupons) ? state.coupons : [];
-      const statusOf = coupon => couponView[String(coupon.id)] || 'active';
-      const groups = {
-        active: coupons.filter(c => statusOf(c) === 'active'),
-        archive: coupons.filter(c => statusOf(c) === 'archive'),
-        trash: coupons.filter(c => statusOf(c) === 'trash')
       };
 
-      // 페이지별 5개만 표시하며 쿠폰의 원본 배열·바코드는 변경하지 않는다.
-      const tabs = document.createElement('div');
-      tabs.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;';
-      for (const [key, label] of [
-        ['active', '보유'], ['archive', '보관함'], ['trash', '삭제함']
-      ]) {
-        const tab = couponButton(`${label} ${groups[key].length}`, () => {
-          couponTab = key;
-          couponPage = 1;
-          expandedCouponId = null;
-          renderMyCoupons();
-        }, couponTab === key);
-        tab.setAttribute('aria-pressed', String(couponTab === key));
-        tabs.append(tab);
+      const activeActions = new Set();
+
+      function dispatchActionKey(action, eventType) {
+
+        const config = mobileActionKeys[action];
+
+        if (!config) return;
+
+        const keyboardEvent = new KeyboardEvent(
+          eventType,
+          {
+            key: config.key,
+            code: config.code,
+            bubbles: true,
+            cancelable: true
+          }
+        );
+
+        window.dispatchEvent(keyboardEvent);
       }
-      container.append(tabs);
 
-      const info = document.createElement('p');
-      info.style.cssText = 'margin:5px 0 12px;color:#aabed4;font-size:11px;line-height:1.5;';
-      info.textContent = '쿠폰은 서버에 보관됩니다. 보관·삭제함 이동은 이 브라우저의 목록 표시만 변경합니다.';
-      container.append(info);
+      const buttons = document.querySelectorAll(
+        '#mobile-actions .mobile-action-btn'
+      );
 
-      const selected = [...groups[couponTab]];
-      // 유효기간이 가까운 쿠폰을 먼저 보여준다. 날짜가 없으면 뒤쪽에 표시.
-      selected.sort((a,b) => {
-        const aTime = Date.parse(a.expires_at || '') || Infinity;
-        const bTime = Date.parse(b.expires_at || '') || Infinity;
-        return aTime - bTime;
+      buttons.forEach(function (button) {
+
+        const action = button.dataset.action;
+
+        // 버튼 누르기
+        button.addEventListener(
+          'pointerdown',
+          function (event) {
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            // 채팅 입력창의 포커스 해제
+            const focused = document.activeElement;
+
+            if (
+              focused &&
+              (
+                focused.tagName === 'INPUT' ||
+                focused.tagName === 'TEXTAREA'
+              )
+            ) {
+              focused.blur();
+            }
+
+            if (activeActions.has(action)) {
+              return;
+            }
+
+            activeActions.add(action);
+
+            button.classList.add('pressed');
+
+            if (button.setPointerCapture) {
+              button.setPointerCapture(event.pointerId);
+            }
+
+            // 실제 키보드의 키를 누른 것처럼 전달
+            dispatchActionKey(action, 'keydown');
+          }
+        );
+
+        // 버튼 손 떼기
+        function releaseAction(event) {
+
+          if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+
+          if (!activeActions.has(action)) {
+            return;
+          }
+
+          activeActions.delete(action);
+
+          button.classList.remove('pressed');
+
+          dispatchActionKey(action, 'keyup');
+        }
+
+        button.addEventListener(
+          'pointerup',
+          releaseAction
+        );
+
+        button.addEventListener(
+          'pointercancel',
+          releaseAction
+        );
+
+        button.addEventListener(
+          'lostpointercapture',
+          releaseAction
+        );
+
       });
 
-      if (!selected.length) {
-        const empty = document.createElement('p');
-        empty.style.cssText = 'color:#a7b9ce;padding:18px 0;text-align:center;';
-        empty.textContent = couponTab === 'active'
-          ? '보유 중인 기프티콘이 없습니다.'
-          : couponTab === 'archive'
-            ? '보관함이 비어 있습니다.'
-            : '삭제함이 비어 있습니다.';
-        container.append(empty);
-        return;
+      // 브라우저가 비활성화되면 모든 버튼 해제
+      window.addEventListener('blur', function () {
+
+        for (const action of activeActions) {
+          dispatchActionKey(action, 'keyup');
+        }
+
+        activeActions.clear();
+
+        buttons.forEach(function (button) {
+          button.classList.remove('pressed');
+        });
+
+      });
+
+    })();
+  </script>
+
+  <!-- 한국시간(KST) 실시간 시계: 1초마다 갱신 -->
+  <script>
+    (function () {
+      const clock = document.getElementById('lounge-clock');
+      if (!clock) return;
+
+      const formatter = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Seoul',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23'
+      });
+
+      function updateLoungeClock() {
+        clock.textContent = formatter.format(new Date()) + ' KST';
       }
 
-      const pages = Math.ceil(selected.length / COUPON_PAGE_SIZE);
-      couponPage = Math.min(Math.max(1, couponPage), pages);
-      const visible = selected.slice((couponPage - 1) * COUPON_PAGE_SIZE, couponPage * COUPON_PAGE_SIZE);
+      updateLoungeClock();
+      setInterval(updateLoungeClock, 1000);
+      document.addEventListener('visibilitychange', updateLoungeClock);
+    })();
+  </script>
 
-      for (const coupon of visible) {
-        const id = String(coupon.id);
-        const card = document.createElement('div');
-        card.style.cssText = `
-          padding:12px;margin:10px 0;border:1px solid #52637a;
-          border-radius:12px;background:#17283e;overflow-wrap:anywhere;
-        `;
-        const summary = document.createElement('div');
-        summary.style.cssText = 'display:flex;gap:10px;align-items:center;';
-        const mini = document.createElement('div');
-        mini.style.cssText = `
-          width:54px;height:54px;min-width:54px;border-radius:9px;
-          border:1px solid #425975;background:#233951;
-          display:flex;align-items:center;justify-content:center;
-          overflow:hidden;font-size:27px;
-        `;
-        const hasImage = typeof coupon.image_data === 'string' &&
-          /^data:image\/(?:png|jpeg|webp);base64,/.test(coupon.image_data);
-        if (hasImage) {
-          const thumbnail = document.createElement('img');
-          thumbnail.src = coupon.image_data;
-          thumbnail.alt = '쿠폰 미리보기';
-          thumbnail.loading = 'lazy';
-          thumbnail.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#fff;';
-          mini.append(thumbnail);
-        } else mini.textContent = '🎟️';
 
-        const body = document.createElement('div');
-        body.style.cssText = 'min-width:0;flex:1;';
-        const name = document.createElement('strong');
-        name.textContent = `${coupon.brand || ''} · ${coupon.title || ''}`.replace(/^ · | · $/g, '') || '기프티콘';
-        name.style.cssText = 'display:block;color:#f5d69e;font-size:13px;line-height:1.5;';
-        body.append(name);
-        if (coupon.expires_at) {
-          const date = new Date(coupon.expires_at);
-          if (!Number.isNaN(date.getTime())) {
-            const expiration = document.createElement('small');
-            expiration.textContent = `유효기간 ${date.toLocaleDateString('ko-KR')}` +
-              (date.getTime() < Date.now() ? ' · 만료' :
-                date.getTime() - Date.now() <= 7 * 86400000 ? ' · 만료 임박' : '');
-            expiration.style.cssText = 'display:block;color:#aebfd2;margin-top:3px;';
-            body.append(expiration);
-          }
-        }
-        summary.append(mini, body);
-        card.append(summary);
+<!-- JMC 오른쪽 정보 패널 전체 접기 / 펼치기 -->
+<script>
+(function () {
+  const main = document.querySelector('main');
+  const sceneWrap = document.querySelector('main > .scene-wrap');
+  const sidebar = document.querySelector('main > aside');
 
-        const buttons = document.createElement('div');
-        buttons.style.cssText = 'display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;';
-        const expanded = expandedCouponId === id;
-        buttons.append(couponButton(expanded ? '상세 닫기' : '상세 / 바코드', () => {
-          expandedCouponId = expanded ? null : id;
-          renderMyCoupons();
-        }, true));
+  if (!main || !sceneWrap || !sidebar) return;
 
-        if (couponTab === 'active') {
-          buttons.append(couponButton('보관', () => setCouponView(id, 'archive')));
-          buttons.append(couponButton('삭제', () => {
-            if (confirm('이 기프티콘을 목록에서 숨기고 삭제함으로 이동할까요?\n서버의 기프티콘과 바코드는 삭제되지 않습니다.')) {
-              setCouponView(id, 'trash');
-            }
-          }));
-        } else {
-          buttons.append(couponButton('보유로 복구', () => setCouponView(id, 'active')));
-          if (couponTab === 'archive') {
-            buttons.append(couponButton('삭제함으로', () => {
-              if (confirm('이 기프티콘을 삭제함으로 이동할까요?')) setCouponView(id, 'trash');
-            }));
-          } else {
-            buttons.append(couponButton('보관함으로', () => setCouponView(id, 'archive')));
-          }
-        }
-        card.append(buttons);
+  // 중복 생성 방지
+  if (document.getElementById('jmc-right-toggle')) return;
 
-        if (expanded) {
-          const details = document.createElement('div');
-          details.style.cssText = 'margin-top:12px;padding-top:12px;border-top:1px solid #3b5068;';
-          if (hasImage) {
-            const image = document.createElement('img');
-            image.src = coupon.image_data;
-            image.alt = '기프티콘 바코드';
-            image.style.cssText = `
-              display:block;width:100%;max-height:330px;object-fit:contain;
-              background:#fff;border-radius:8px;margin-bottom:10px;
-            `;
-            details.append(image);
-            const save = couponButton('📥 기프티콘 이미지 저장', async () => {
-              try {
-                const response = await fetch(coupon.image_data);
-                const blob = await response.blob();
-                const objectUrl = URL.createObjectURL(blob);
-                const ext = blob.type.includes('jpeg') ? 'jpg' :
-                  blob.type.includes('webp') ? 'webp' : 'png';
-                const brand = String(coupon.brand || 'gift').replace(/[\\/:*?"<>|]/g, '_');
-                const link = document.createElement('a');
-                link.href = objectUrl;
-                link.download = `${brand}_기프티콘_${id}.${ext}`;
-                document.body.append(link);
-                link.click();
-                link.remove();
-                setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
-              } catch (error) {
-                console.error('[JMC] 기프티콘 이미지 저장 실패:', error);
-                showGiftDialog('error', '이미지를 저장하지 못했습니다.\n바코드 이미지를 길게 눌러 저장해 주세요.');
-              }
-            }, true);
-            save.style.width = '100%';
-            details.append(save);
-          } else {
-            const code = document.createElement('p');
-            code.textContent = `쿠폰번호: ${coupon.coupon_code || ''}`;
-            code.style.cssText = 'color:#fff;font-size:13px;font-weight:700;user-select:text;';
-            details.append(code);
-          }
-          card.append(details);
-        }
-        container.append(card);
-      }
+  // 오른쪽 패널 식별자 설정
+  sidebar.id = 'jmc-right-panel';
 
-      if (pages > 1) {
-        const pager = document.createElement('div');
-        pager.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:12px;margin:15px 0 0;';
-        const prev = couponButton('이전', () => { couponPage--; expandedCouponId = null; renderMyCoupons(); });
-        prev.disabled = couponPage <= 1;
-        prev.style.opacity = prev.disabled ? '.45' : '1';
-        const next = couponButton('다음', () => { couponPage++; expandedCouponId = null; renderMyCoupons(); });
-        next.disabled = couponPage >= pages;
-        next.style.opacity = next.disabled ? '.45' : '1';
-        const position = document.createElement('span');
-        position.textContent = `${couponPage} / ${pages}`;
-        position.style.color = '#dae6f4';
-        pager.append(prev, position, next);
-        container.append(pager);
+  // 접기 / 펼치기 버튼 생성
+  const toggle = document.createElement('button');
+
+  toggle.id = 'jmc-right-toggle';
+  toggle.type = 'button';
+  toggle.setAttribute('aria-controls', 'jmc-right-panel');
+
+  // 메타버스 상단 설명 영역 바로 아래에 버튼 삽입
+  const sceneHead = sceneWrap.querySelector('.scene-head');
+
+  if (sceneHead) {
+    sceneHead.insertAdjacentElement('afterend', toggle);
+  } else {
+    sceneWrap.prepend(toggle);
+  }
+
+  // 디자인
+  const style = document.createElement('style');
+  style.id = 'jmc-right-panel-style';
+
+  style.textContent = `
+    /* 오른쪽 패널 접힘 */
+    main.jmc-right-collapsed > aside {
+      display: none !important;
+    }
+
+    /* PC: 접으면 메타버스가 전체 너비 차지 */
+    @media screen and (min-width: 981px) {
+      main.jmc-right-collapsed {
+        grid-template-columns: minmax(0, 1fr) !important;
       }
     }
-    craftButton.onclick = () => {
-      if (craftPending || openingBoxId) return;
-      const count = Math.max(0, Math.floor(Number(state.count) || 0));
-      if (!state.enabled) {
-        showGiftDialog('error', '인벤토리에 연결되지 않았습니다. 서버 연결 상태를 확인해 주세요.');
-        return;
+
+    main.jmc-right-collapsed > .scene-wrap {
+      width: 100% !important;
+      min-width: 0 !important;
+    }
+
+    /* PC 접기 / 펼치기 버튼 */
+    #jmc-right-toggle {
+      position: absolute;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      z-index: 80;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      min-width: 106px;
+      min-height: 46px;
+      padding: 11px 12px;
+
+      border: 1px solid #c4a572;
+      border-right: 0;
+      border-radius: 12px 0 0 12px;
+
+      background: rgba(14, 32, 49, 0.96);
+      color: #f0d5a1;
+
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+
+      cursor: pointer;
+      user-select: none;
+
+      box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+    }
+
+    #jmc-right-toggle:hover {
+      background: #29445b;
+    }
+
+    #jmc-right-toggle:focus-visible {
+      outline: 2px solid #f0d5a1;
+      outline-offset: 2px;
+    }
+
+    /* 모바일: 버튼을 메타버스 화면 위에 별도 배치 */
+    @media screen and (max-width: 980px) {
+      #jmc-right-toggle {
+        position: relative;
+        top: auto;
+        right: auto;
+        transform: none;
+
+        display: flex;
+        width: calc(100% - 24px);
+        min-height: 38px;
+        margin: 0 12px 10px;
+
+        border: 1px solid #8b7854;
+        border-radius: 9px;
+
+        font-size: 12px;
       }
-      if (count < REQUIRED_COUNT) {
-        showGiftDialog('error', `고래의 결정이 ${REQUIRED_COUNT - count}개 부족합니다.`);
-        return;
-      }
-      showGiftDialog('craft-confirm', '고래의 결정 5개를 사용해\n행운의 선물상자 1개를 만들까요?');
-    };
+    }
+  `;
 
-    window.addEventListener('jmc-inventory', e => {
-      const m = e.detail || {};
+  document.head.appendChild(style);
 
-      if (m.type === 'inventory_state') {
-        state = {
-          enabled: m.enabled === true,
-          count: Math.max(
-            0,
-            Math.floor(Number(m.count) || 0)
-          ),
-          crafts: Array.isArray(m.crafts)
-            ? m.crafts
-            : [],
-          boxes: Array.isArray(m.boxes)
-            ? m.boxes
-            : [],
-          coupons: Array.isArray(m.coupons)
-            ? m.coupons
-            : []
-        };
+  // 오른쪽 패널 접기 / 펼치기
+  function setRightPanelCollapsed(collapsed) {
+    main.classList.toggle('jmc-right-collapsed', collapsed);
 
-        // 서버 수량이 감소했거나 인벤토리가 비활성화되면 진행 상태 복구.
-        if (craftPending && (!state.enabled || state.count < REQUIRED_COUNT)) {
-          finishCraftRequest();
-        }
-        render();
+    toggle.textContent = collapsed
+      ? '❮ 청산맵 보기'
+      : '정보 접기 ❯';
 
-      } else if (m.type === 'inventory_crafted') {
-        finishCraftRequest();
-        showGiftDialog('craft-result', '행운의 선물상자 1개를 획득했습니다.\n인벤토리에서 상자를 한 번 눌러 열어보세요.');
+    toggle.setAttribute(
+      'aria-expanded',
+      String(!collapsed)
+    );
 
-      } else if (m.type === 'inventory_box_empty') {
-        clearBoxRequestTimeout();
-        openingBoxId = null;
-        showGiftDialog('error', '현재 준비된 기프티콘이 없습니다.\n선물상자는 소모되지 않고 보관됩니다.');
+    sidebar.setAttribute(
+      'aria-hidden',
+      String(collapsed)
+    );
 
-      } else if (m.type === 'inventory_box_opened') {
-        clearBoxRequestTimeout();
-        openingBoxId = null;
-        const coupon = m.coupon || {};
-        showGiftDialog('result', '축하합니다! 당첨된 기프티콘은 내 기프티콘에 보관됩니다.', coupon);
-
-      } else if (m.type === 'inventory_notice') {
-        const wasOpeningBox = !!openingBoxId;
-        clearBoxRequestTimeout();
-        openingBoxId = null;
-        if (craftPending) finishCraftRequest();
-
-        if (wasOpeningBox) {
-          showGiftDialog('error', m.message || '선물상자를 개봉하지 못했습니다.');
-        } else {
-          showGiftDialog('error', m.message || '인벤토리 오류');
-        }
-
-        render();
-      }
+    // 3D 메타버스의 변경된 화면 크기를 반영
+    requestAnimationFrame(function () {
+      window.dispatchEvent(new Event('resize'));
     });
+  }
 
-    render();
+  // 버튼 클릭
+  toggle.addEventListener('click', function () {
+    const collapsed = main.classList.contains(
+      'jmc-right-collapsed'
+    );
+
+    setRightPanelCollapsed(!collapsed);
+  });
+
+  // 처음 접속하면 오른쪽 패널은 접힌 상태
+setRightPanelCollapsed(
+  !window.matchMedia('(max-width: 980px), (pointer: coarse)').matches
+);
+
+})();
+</script>
+
+
+<!-- JMC 실시간 채팅 3단계 + 항상 입력 가능 -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const panel = document.querySelector('#scene > .jmc-scene-chat');
+  const messages = document.getElementById('messages');
+  const form = document.getElementById('chat-form');
+  const input = document.getElementById('chat-input');
+  const originalToggle = document.getElementById('jmc-live-chat-toggle');
+
+  if (!panel || !messages || !form || !input || !originalToggle) return;
+  if (document.getElementById('jmc-chat-v3-style')) return;
+
+  // 기존 펼치기 클릭 이벤트와 충돌하지 않도록 버튼 교체
+  const toggle = originalToggle.cloneNode(true);
+  originalToggle.replaceWith(toggle);
+  toggle.type = 'button';
+
+  // 펼치기 버튼을 전송 버튼 바로 옆에 배치
+  form.appendChild(toggle);
+
+  const style = document.createElement('style');
+  style.id = 'jmc-chat-v3-style';
+
+  style.textContent = `
+    /* 모든 단계에서 채팅 입력창과 전송 버튼 표시 */
+    body #scene > .jmc-scene-chat #chat-form,
+    body #scene > .jmc-scene-chat.jmc-chat-collapsed #chat-form {
+      display: flex !important;
+      align-items: center !important;
+      gap: 5px !important;
+      width: 100% !important;
+      padding: 5px 6px !important;
+      border: 1px solid rgba(214,231,248,.17) !important;
+      background: rgba(9,15,27,.88) !important;
+    }
+
+    /* 채팅 메시지 너비 고정 */
+    body #scene > .jmc-scene-chat.jmc-chat-stage-0 #messages,
+    body #scene > .jmc-scene-chat.jmc-chat-stage-1 #messages,
+    body #scene > .jmc-scene-chat.jmc-chat-stage-2 #messages {
+      display: block !important;
+      flex: none !important;
+      width: 100% !important;
+      min-width: 0 !important;
+    }
+
+    /* 기존 입력창 숨김 설정 무효화 */
+    body #scene > .jmc-scene-chat #chat-form #chat-input,
+    body #scene > .jmc-scene-chat.jmc-chat-collapsed #chat-form #chat-input {
+      display: block !important;
+      flex: 1 1 0 !important;
+      min-width: 0 !important;
+    }
+
+    /* 전송 버튼은 항상 표시 */
+    body #scene > .jmc-scene-chat #chat-form button[type="submit"],
+    body #scene > .jmc-scene-chat.jmc-chat-collapsed #chat-form button[type="submit"] {
+      display: block !important;
+      flex: 0 0 auto !important;
+      min-width: 48px !important;
+      padding: 0 8px !important;
+    }
+
+    /* 펼치기 버튼을 전송 버튼 옆에 정렬 */
+    body #scene > .jmc-scene-chat #chat-form #jmc-live-chat-toggle {
+      position: static !important;
+      top: auto !important;
+      right: auto !important;
+      transform: none !important;
+
+      display: block !important;
+      flex: 0 0 auto !important;
+      width: auto !important;
+      min-width: 67px !important;
+      height: 36px !important;
+
+      margin: 0 !important;
+      padding: 0 7px !important;
+
+      background: #30455e !important;
+      color: #ffffff !important;
+      border: 1px solid #6e86a0 !important;
+      border-radius: 18px !important;
+
+      font-size: 10px !important;
+      white-space: nowrap !important;
+    }
+
+    /* 메시지 영역의 불필요한 오른쪽 여백 제거 */
+    body #scene > .jmc-scene-chat #messages {
+      padding-right: 10px !important;
+      overflow-x: hidden !important;
+    }
+
+    /* 채팅창은 모든 단계에서 위아래 배치 */
+    body #scene > .jmc-scene-chat.jmc-chat-stage-0,
+    body #scene > .jmc-scene-chat.jmc-chat-stage-1,
+    body #scene > .jmc-scene-chat.jmc-chat-stage-2 {
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 6px !important;
+    }
+
+    /* 1단계: 최신 채팅 1줄 */
+    body #scene > .jmc-scene-chat.jmc-chat-stage-0 #messages {
+      height: 36px !important;
+      min-height: 36px !important;
+      max-height: 36px !important;
+      overflow-y: hidden !important;
+    }
+
+    body #scene > .jmc-scene-chat.jmc-chat-stage-0
+    #messages > .msg:not(:last-child) {
+      display: none !important;
+    }
+
+    /* 2단계: 최신 채팅 3줄 */
+    body #scene > .jmc-scene-chat.jmc-chat-stage-1 #messages {
+      height: 83px !important;
+      min-height: 83px !important;
+      max-height: 83px !important;
+      overflow-y: hidden !important;
+    }
+
+    body #scene > .jmc-scene-chat.jmc-chat-stage-1
+    #messages > .msg:nth-last-child(n+4) {
+      display: none !important;
+    }
+
+    /* 3단계: 큰 채팅창 */
+    body #scene > .jmc-scene-chat.jmc-chat-stage-2 #messages {
+      height: min(245px,38dvh) !important;
+      min-height: min(245px,38dvh) !important;
+      max-height: min(245px,38dvh) !important;
+
+      overflow-y: auto !important;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+
+    /* 큰 창에서는 이전 채팅 숨김 해제 */
+    body #scene > .jmc-scene-chat.jmc-chat-stage-2
+    #messages > .msg {
+      display: block !important;
+    }
+
+    /* 모바일 전용 */
+    @media (max-width: 980px), (pointer: coarse) {
+
+      body #scene > .jmc-scene-chat {
+        left: 8px !important;
+        bottom: 8px !important;
+        width: min(420px,calc(100% - 16px)) !important;
+      }
+
+      /* iPhone에서 입력창 터치 시 자동 확대 방지 */
+      body #scene > .jmc-scene-chat #chat-input {
+        font-size: 16px !important;
+      }
+
+      /* 기본 채팅창: 조작 버튼을 채팅 위로 */
+      #scene:has(> .jmc-scene-chat.jmc-chat-stage-0)
+      #mobile-controls,
+      #scene:has(> .jmc-scene-chat.jmc-chat-stage-0)
+      #mobile-actions {
+      bottom: 100px !important;
+      }
+
+      /* 3줄 펼침: 조작 버튼을 조금 더 위로 */
+      #scene:has(> .jmc-scene-chat.jmc-chat-stage-1)
+      #mobile-controls,
+      #scene:has(> .jmc-scene-chat.jmc-chat-stage-1)
+      #mobile-actions {
+        bottom: 148px !important;
+      }
+
+      /* 큰 채팅창 또는 채팅 입력 중 조작 버튼 숨김 */
+      #scene:has(> .jmc-scene-chat.jmc-chat-stage-2)
+      #mobile-controls,
+      #scene:has(> .jmc-scene-chat.jmc-chat-stage-2)
+      #mobile-actions,
+      #scene:has(> .jmc-scene-chat.jmc-chat-typing)
+      #mobile-controls,
+      #scene:has(> .jmc-scene-chat.jmc-chat-typing)
+      #mobile-actions {
+        display: none !important;
+      }
+
+      /* 모바일 키보드가 열리면 채팅창을 키보드 위에 표시 */
+      body #scene > .jmc-scene-chat.jmc-chat-typing {
+        position: fixed !important;
+        top: auto !important;
+        bottom: calc(var(--jmc-keyboard-inset,0px) + 8px) !important;
+        left: 8px !important;
+        width: min(420px,calc(100% - 16px)) !important;
+        z-index: 1000 !important;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  // 0 = 최신 1줄 / 1 = 최신 3줄 / 2 = 큰 창
+  let stage = 0;
+
+  function setChatStage(next) {
+    stage = next;
+
+    panel.classList.toggle(
+      'jmc-chat-collapsed',
+      stage === 0
+    );
+
+    panel.classList.toggle(
+      'jmc-chat-large',
+      stage === 2
+    );
+
+    for (let i = 0; i < 3; i++) {
+      panel.classList.toggle(
+        'jmc-chat-stage-' + i,
+        i === stage
+      );
+    }
+
+    toggle.textContent = [
+      '펼치기 ▲',
+      '더보기 ▲',
+      '접기 ▼'
+    ][stage];
+
+    toggle.setAttribute(
+      'aria-expanded',
+      String(stage !== 0)
+    );
+
+    // 큰 창을 열면 최신 메시지가 보이도록 이동
+    if (stage === 2) {
+      requestAnimationFrame(function () {
+        messages.scrollTop = messages.scrollHeight;
+      });
+    }
+  }
+
+  // 펼치기 버튼 클릭 시 단계 변경
+  toggle.addEventListener('click', function () {
+    setChatStage((stage + 1) % 3);
+  });
+
+  // 모바일 키보드 표시 위치 계산
+  const mobileQuery = window.matchMedia(
+    '(max-width: 980px), (pointer: coarse)'
+  );
+
+  function updateKeyboardInset() {
+    if (!panel.classList.contains('jmc-chat-typing')) return;
+
+    const viewport = window.visualViewport;
+
+    const visibleBottom = viewport
+      ? viewport.height + viewport.offsetTop
+      : window.innerHeight;
+
+    const covered = Math.max(
+      0,
+      window.innerHeight - visibleBottom
+    );
+
+    panel.style.setProperty(
+      '--jmc-keyboard-inset',
+      covered + 'px'
+    );
+  }
+
+  // 모바일에서 채팅 입력창을 터치했을 때
+  input.addEventListener('focus', function () {
+    if (!mobileQuery.matches) return;
+
+    // 키보드가 열릴 때 채팅 내역은 1줄로 축소
+    setChatStage(0);
+
+    panel.classList.add('jmc-chat-typing');
+
+    updateKeyboardInset();
+    requestAnimationFrame(updateKeyboardInset);
+  });
+
+  // 채팅 입력을 끝냈을 때
+  input.addEventListener('blur', function () {
+    panel.classList.remove('jmc-chat-typing');
+    panel.style.removeProperty('--jmc-keyboard-inset');
+  });
+
+  // 키보드 높이가 바뀌어도 채팅창 위치 조정
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener(
+      'resize',
+      updateKeyboardInset
+    );
+
+    window.visualViewport.addEventListener(
+      'scroll',
+      updateKeyboardInset
+    );
+  }
+
+  window.addEventListener(
+    'resize',
+    updateKeyboardInset
+  );
+
+  // 최초 접속 시 최신 채팅 1줄 + 입력창 표시
+  setChatStage(0);
+});
+</script>
+
+<!-- JMC 상단 메뉴 압축: 차트 4개 유지 -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const top = document.querySelector('header .top');
+  const sceneHead = document.querySelector('.scene-wrap .scene-head');
+  const clock = document.getElementById('lounge-clock');
+  const sfx = document.getElementById('jmc-sfx-toggle');
+  const help = document.querySelector(
+    '.scene-head > div:first-child > p:last-of-type'
+  );
+  const rename = document.getElementById('rename');
+
+  // 기존 앱이 정상 실행됐을 때만 메뉴 이동
+  if (!top || !sceneHead || !clock || !sfx || !help || !rename) return;
+
+  const tools = document.createElement('div');
+  tools.id = 'jmc-header-tools';
+
+  const firstLine = document.createElement('div');
+  firstLine.id = 'jmc-header-tools-line';
+
+  help.id = 'jmc-header-help';
+  help.textContent = window.matchMedia(
+    '(max-width: 980px), (pointer: coarse)'
+  ).matches
+    ? '이동 방향키 · 점프 SPACE · 공격 A'
+    : '점프 SPACE · 앉기 C · 공격 A';
+
+  // 기존 시간과 효과음 버튼을 상단 헤더로 이동
+  firstLine.append(clock, sfx);
+  tools.append(firstLine, help);
+  top.insertBefore(tools, rename);
+
+  const style = document.createElement('style');
+  style.textContent = `
+    /* 기존 큰 JMC 휴식공간 영역 제거 */
+    body.jmc-compact-header .scene-wrap > .scene-head {
+      display: none !important;
+    }
+
+    /* PC 상단 메뉴 */
+    body.jmc-compact-header header {
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 9px;
+      padding-bottom: 9px;
+    }
+
+    body.jmc-compact-header header .top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    body.jmc-compact-header #jmc-header-tools {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    body.jmc-compact-header #jmc-header-tools-line {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* 한국시간 */
+    body.jmc-compact-header #lounge-clock {
+      font-size: 12px;
+      line-height: 1.2;
+      padding: 6px 9px;
+    }
+
+    /* 효과음 버튼 */
+    body.jmc-compact-header #jmc-sfx-toggle {
+      position: static !important;
+      top: auto !important;
+      right: auto !important;
+      padding: 7px 9px !important;
+      font-size: 12px !important;
+      line-height: 1.2 !important;
+      white-space: nowrap !important;
+    }
+
+    /* 조작키 안내 */
+    body.jmc-compact-header #jmc-header-help {
+      position: static !important;
+      display: block !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      color: #a8b9cb !important;
+      font: 11px/1.25 Arial, sans-serif !important;
+      white-space: nowrap !important;
+      text-align: right;
+    }
+
+    /* 모바일 상단 메뉴 최적화 */
+    @media (max-width: 980px), (pointer: coarse) {
+      body.jmc-compact-header header {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 6px !important;
+        padding: 9px 10px !important;
+      }
+
+      body.jmc-compact-header header .logo {
+        width: 100%;
+        flex: 0 1 auto;
+      }
+
+      body.jmc-compact-header header .top {
+        width: 100%;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+        white-space: normal !important;
+      }
+
+      body.jmc-compact-header header .top > .live {
+        order: 0;
+      }
+
+      body.jmc-compact-header header .top > span:not(.live) {
+        order: 1;
+      }
+
+      body.jmc-compact-header header .top > #rename {
+        order: 2;
+      }
+
+      body.jmc-compact-header #jmc-header-tools {
+        order: 3;
+        width: 100%;
+        flex: 0 0 100%;
+        align-items: flex-end;
+        gap: 3px;
+      }
+
+      body.jmc-compact-header #jmc-header-tools-line {
+        width: 100%;
+        justify-content: flex-end;
+      }
+
+      body.jmc-compact-header #lounge-clock {
+        font-size: 11px;
+        padding: 5px 7px;
+      }
+
+      body.jmc-compact-header #jmc-sfx-toggle {
+        font-size: 11px !important;
+        padding: 5px 8px !important;
+      }
+
+      body.jmc-compact-header #jmc-header-help {
+        font-size: 10px !important;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+  document.body.classList.add('jmc-compact-header');
+});
+</script>
+  
+<!-- JMC 조작키 독립 배치 수정 -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const header = document.querySelector('body > header');
+  const help = document.getElementById('jmc-header-help');
+
+  if (!header || !help) return;
+
+  // 조작키를 시간·효과음 묶음에서 완전히 분리
+
+if (window.matchMedia('(max-width: 980px), (pointer: coarse)').matches) {
+  // 모바일에서는 조작키 설명을 화면에서 완전히 제거
+  help.remove();
+} else {
+  // PC에서는 기존 헤더 중앙에 유지
+  header.appendChild(help);
+}
+
+  const style = document.createElement('style');
+  style.id = 'jmc-header-final-fix';
+
+  style.textContent = `
+    /* 기본 PC 헤더 */
+    html body.jmc-compact-header > header {
+      position: relative !important;
+      display: flex !important;
+      flex-direction: row !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      min-height: 82px !important;
+      padding: 10px 20px !important;
+      gap: 12px !important;
+    }
+
+    /* 오른쪽 메뉴 수평 정렬 */
+    html body.jmc-compact-header > header .top {
+      display: flex !important;
+      flex-direction: row !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      justify-content: flex-end !important;
+      gap: 9px !important;
+      margin-left: auto !important;
+      width: auto !important;
+    }
+
+    /* 시간·효과음 가로 배치 */
+    html body.jmc-compact-header #jmc-header-tools,
+    html body.jmc-compact-header #jmc-header-tools-line {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: center !important;
+      flex: 0 0 auto !important;
+      width: auto !important;
+      gap: 8px !important;
+      margin: 0 !important;
+    }
+
+    /* LIVE, 접속자, 시간, 효과음, 설정 높이 통일 */
+    html body.jmc-compact-header > header .top > .live,
+    html body.jmc-compact-header > header .top > span:not(.live),
+    html body.jmc-compact-header #lounge-clock,
+    html body.jmc-compact-header #jmc-sfx-toggle,
+    html body.jmc-compact-header > header #rename {
+      position: static !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      box-sizing: border-box !important;
+      flex-shrink: 0 !important;
+      height: 38px !important;
+      min-height: 38px !important;
+      margin: 0 !important;
+      font-size: 12px !important;
+      line-height: 1 !important;
+      white-space: nowrap !important;
+    }
+
+    /* 조작키는 헤더의 정중앙 */
+
+/* PC: 조작키를 헤더 최상단 중앙에 표시 */
+@media (min-width: 981px) {
+
+  html body.jmc-compact-header > header {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-height: 76px !important;
+    padding: 16px 20px 8px !important;
+    gap: 12px !important;
+  }
+
+  /* 맨 위 중앙의 조작키 안내 */
+  html body.jmc-compact-header > header #jmc-header-help {
+    position: absolute !important;
+top: 50% !important;
+left: 50% !important;
+right: auto !important;
+transform: translate(-50%, -50%) !important;
+
+
+    display: block !important;
+    width: max-content !important;
+    margin: 0 !important;
+    padding: 0 !important;
+
+    font-family: Arial, sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 18px !important;
+    letter-spacing: 0 !important;
+
+    color: #b9cde1 !important;
+    background: transparent !important;
+    border: 0 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    pointer-events: none !important;
+    z-index: 3 !important;
+  }
+
+  /* 오른쪽 메뉴는 기존처럼 한 줄 정렬 */
+  html body.jmc-compact-header > header .top {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    align-content: center !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+    margin-left: auto !important;
+    gap: 8px !important;
+  }
+}
+
+/* 중간 크기 PC에서도 별도 조작키 줄 제거 */
+@media (min-width: 981px) and (max-width: 1599px) {
+
+  html body.jmc-compact-header > header .logo {
+    font-size: 20px !important;
+  }
+
+  html body.jmc-compact-header > header .top {
+    gap: 7px !important;
+  }
+}
+
+    /* 모바일: 메뉴와 조작키 분리 */
+    @media (max-width: 980px), (pointer: coarse) {
+      html body.jmc-compact-header > header {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        min-height: 0 !important;
+        gap: 6px !important;
+        padding: 9px 10px !important;
+      }
+
+      html body.jmc-compact-header > header .logo {
+        width: 100% !important;
+        font-size: 16px !important;
+      }
+
+      html body.jmc-compact-header > header .top {
+        width: 100% !important;
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        gap: 6px !important;
+        margin: 0 !important;
+      }
+
+      html body.jmc-compact-header #jmc-header-tools,
+      html body.jmc-compact-header #jmc-header-tools-line {
+        width: auto !important;
+        flex: 0 0 auto !important;
+      }
+
+      html body.jmc-compact-header #lounge-clock,
+      html body.jmc-compact-header #jmc-sfx-toggle,
+      html body.jmc-compact-header > header #rename {
+        height: 32px !important;
+        min-height: 32px !important;
+        padding: 0 8px !important;
+        font-size: 11px !important;
+      }
+
+      html body.jmc-compact-header > header #jmc-header-help {
+        position: static !important;
+        order: 3 !important;
+        transform: none !important;
+        width: 100% !important;
+        white-space: normal !important;
+        font-size: 10px !important;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+});
+</script>
+<!-- ==========================================
+ JMC 채팅창 옆 프리미엄 조작 안내 패널
+ PC 전용 / 기존 게임 기능 변경 없음
+=========================================== -->
+
+<style>
+  /* 상단 기존 조작 안내 제거 */
+  @media (min-width: 981px) and (pointer: fine) {
+    html body #jmc-header-help {
+      display: none !important;
+    }
+
+    html body .scene-wrap .scene-head
+    > div:first-child > p:last-of-type {
+      display: none !important;
+    }
+  }
+
+  /* 채팅창 오른쪽 반투명 조작 패널 */
+  #jmc-glass-controls {
+    position: absolute;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    box-sizing: border-box;
+
+    width: 340px;
+    height: 76px;
+    padding: 7px 6px;
+
+    background: rgba(13, 35, 57, 0.43);
+
+    border: 1px solid rgba(198, 229, 255, 0.42);
+    border-radius: 16px;
+
+    box-shadow:
+      0 6px 24px rgba(0, 0, 0, 0.20),
+      inset 0 1px 0 rgba(255, 255, 255, 0.17);
+
+    backdrop-filter: blur(15px) saturate(145%);
+    -webkit-backdrop-filter: blur(15px) saturate(145%);
+
+    z-index: 46;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  #jmc-glass-controls .jmc-glass-action {
+    flex: 1;
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    text-align: center;
+  }
+
+  #jmc-glass-controls .jmc-glass-action + .jmc-glass-action {
+    border-left: 1px solid rgba(230, 245, 255, 0.24);
+  }
+
+  #jmc-glass-controls .jmc-glass-icon {
+    width: 25px;
+    height: 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #e2f4ff;
+
+    filter: drop-shadow(
+      0 0 5px rgba(144, 211, 255, 0.28)
+    );
+  }
+
+  #jmc-glass-controls .jmc-glass-icon svg {
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  #jmc-glass-controls .jmc-glass-name {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 15px;
+  }
+
+  #jmc-glass-controls .jmc-glass-key {
+    font-size: 10px;
+    font-weight: 500;
+    color: rgba(224, 238, 250, 0.83);
+    line-height: 12px;
+  }
+
+  /* PC 미사일 버튼: 기존 조작 안내와 동일한 디자인 */
+  #jmc-glass-controls #jmc-glass-missile {
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 0;
+    background: transparent;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+    touch-action: none;
+    -webkit-user-select: none;
+    outline-offset: -4px;
+  }
+
+  #jmc-glass-controls #jmc-glass-missile:hover,
+  #jmc-glass-controls #jmc-glass-missile:focus-visible {
+    background: rgba(78, 127, 169, 0.19);
+  }
+
+  #jmc-glass-controls #jmc-glass-missile.is-aiming {
+    background: rgba(217, 80, 101, 0.22);
+  }
+
+  #jmc-glass-controls #jmc-glass-missile.is-aiming
+  .jmc-glass-icon {
+    color: #ffb3a9;
+  }
+
+  #jmc-glass-controls #jmc-glass-shield {
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 0;
+    background: transparent;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+    touch-action: none;
+    -webkit-user-select: none;
+    outline-offset: -4px;
+  }
+
+  #jmc-glass-controls #jmc-glass-shield:hover,
+  #jmc-glass-controls #jmc-glass-shield:focus-visible {
+    background: rgba(79, 218, 236, 0.18);
+  }
+
+  #jmc-glass-controls #jmc-glass-shield .jmc-glass-icon {
+    color: #8ff1ff;
+  }
+  /* 모바일에서는 기존 터치 조작 유지 */
+  @media (max-width: 980px), (pointer: coarse) {
+    #jmc-glass-controls {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+(function () {
+  'use strict';
+
+  function initGlassControls() {
+    if (document.getElementById('jmc-glass-controls')) {
+      return;
+    }
+
+    const scene = document.getElementById('scene');
+
+    if (!scene) return;
+
+    const controls = document.createElement('div');
+    controls.id = 'jmc-glass-controls';
+
+    controls.setAttribute(
+      'aria-label',
+      'PC 캐릭터 조작 안내'
+    );
+
+    controls.innerHTML = `
+      <div class="jmc-glass-action">
+        <span class="jmc-glass-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="4" r="2"></circle>
+            <path d="M10 9l3 2 3 0"></path>
+            <path d="M10 9l-3 4-3 1"></path>
+            <path d="M13 11l2 4 4 3"></path>
+            <path d="M11 12l-3 5-3 3"></path>
+          </svg>
+        </span>
+        <span class="jmc-glass-name">점프</span>
+        <span class="jmc-glass-key">SPACE</span>
+      </div>
+
+      <div class="jmc-glass-action">
+        <span class="jmc-glass-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="5" r="2"></circle>
+            <path d="M9 9l-1 5 4 2"></path>
+            <path d="M15 9l1 5-4 2"></path>
+            <path d="M8 14l-4 4h7"></path>
+            <path d="M16 14l4 4h-7"></path>
+            <path d="M4 20h16"></path>
+          </svg>
+        </span>
+        <span class="jmc-glass-name">앉기</span>
+        <span class="jmc-glass-key">C</span>
+      </div>
+
+      <div class="jmc-glass-action">
+        <span class="jmc-glass-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 3l16 16-2 2L3 5z"></path>
+            <path d="M19 3L3 19l2 2L21 5z"></path>
+            <path d="M3 3l4 1-3 3z"></path>
+            <path d="M21 3l-4 1 3 3z"></path>
+          </svg>
+        </span>
+        <span class="jmc-glass-name">공격</span>
+        <span class="jmc-glass-key">A</span>
+      </div>
+
+      <button
+        id="jmc-glass-missile"
+        class="jmc-glass-action"
+        type="button"
+        aria-label="유도 미사일 조준 및 발사"
+        title="🚀 유도 미사일 사용법&#10;S키 또는 버튼을 0.7초 이상 누른 뒤 떼면 발사&#10;다른 이용자와 고래 보스 공격 가능&#10;직격 40 / 근접 25 / 외곽 10 / 회피 0&#10;접속 중 3분마다 1개 충전"
+      >
+        <span class="jmc-glass-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4.5 15.5c2-5.5 7-9.5 15-11-1.5 8-5.5 13-11 15l-4-4z"></path>
+            <circle cx="14.2" cy="9.8" r="1.6"></circle>
+            <path d="M8 18l-2.5 2.5"></path>
+            <path d="M5.5 18.5L3 21"></path>
+            <path d="M9 19l-1 3"></path>
+            <path d="M5 15l-3 1"></path>
+          </svg>
+        </span>
+        <span class="jmc-glass-name">미사일</span>
+        <span class="jmc-glass-key">S</span>
+      </button>
+
+
+      <button
+        id="jmc-glass-shield"
+        class="jmc-glass-action"
+        type="button"
+        aria-label="실드 사용"
+        title="🛡 실드 사용법&#10;D키 또는 버튼으로 사용&#10;고래 보스 처치 후 드랍된 실드 습득 시 보유&#10;10초 동안 첫 번째 유도 미사일 1발 방어"
+      >
+        <span class="jmc-glass-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2.4 18.7 4.7v5.86c0 4.37-2.63 8.35-6.7 10.2-4.07-1.85-6.7-5.83-6.7-10.2V4.7L12 2.4Z"></path>
+            <path d="M9 11.7 11.2 13.9 15.4 9.7"></path>
+          </svg>
+        </span>
+        <span class="jmc-glass-name">실드</span>
+        <span class="jmc-glass-key">D</span>
+      </button>
+    `;
+
+    scene.appendChild(controls);
+
+    const shieldButton = controls.querySelector('#jmc-glass-shield');
+    if (shieldButton) {
+      shieldButton.addEventListener('click', () => {
+        document.getElementById('jmc-shield-use')?.click();
+      });
+    }
+
+    function updatePosition() {
+      const isMobile = window.matchMedia(
+        '(max-width:980px), (pointer:coarse)'
+      ).matches;
+
+      if (isMobile) {
+        controls.style.display = 'none';
+        return;
+      }
+
+      // 실제 메타버스 채팅창 기준으로 위치 계산
+      const chat = scene.querySelector(
+        '.jmc-scene-chat'
+      );
+
+      if (!chat || !chat.getClientRects().length) {
+        controls.style.display = 'none';
+        return;
+      }
+
+      const chatRect = chat.getBoundingClientRect();
+      const sceneRect = scene.getBoundingClientRect();
+
+      const panelWidth = 340;
+      const panelHeight = 76;
+      const gap = 12;
+
+      // 채팅창 바로 오른쪽
+      const left =
+        chatRect.right - sceneRect.left + gap;
+
+      // 채팅창 하단에 맞춰 배치
+      const top =
+        chatRect.bottom -
+        sceneRect.top -
+        panelHeight;
+
+      // 화면 공간이 부족하면 숨겨 겹침 방지
+      const fits =
+        left + panelWidth <= sceneRect.width - 12 &&
+        top >= 8;
+
+      if (!fits) {
+        controls.style.display = 'none';
+        return;
+      }
+
+      controls.style.display = 'flex';
+      controls.style.left = `${left}px`;
+      controls.style.top = `${top}px`;
+    }
+
+    updatePosition();
+
+    window.addEventListener(
+      'resize',
+      updatePosition
+    );
+
+    window.addEventListener(
+      'orientationchange',
+      updatePosition
+    );
+
+    // 기존 채팅창 펼침/접힘 및 이동에 대응
+    setInterval(updatePosition, 300);
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded',init);
+    document.addEventListener(
+      'DOMContentLoaded',
+      initGlassControls
+    );
   } else {
-    init();
+    initGlassControls();
   }
 })();
+</script>
+
+<!-- JMC 채팅창 옆 조작 안내 끝 -->
+  <!-- 모바일 공격·점프 버튼 크기 축소 -->
+<style>
+@media (max-width: 980px), (pointer: coarse) {
+
+  /* 버튼 크기 */
+  #scene #mobile-actions .mobile-action-btn {
+    width: 56px !important;
+    height: 48px !important;
+    min-width: 56px !important;
+    min-height: 48px !important;
+    padding: 4px 3px !important;
+    border-radius: 10px !important;
+    gap: 3px !important;
+  }
+
+  /* 버튼 간격 */
+  #scene #mobile-actions {
+    gap: 6px !important;
+  }
+
+  /* 공격 A 글자 */
+  #scene #mobile-actions .mobile-action-btn strong {
+    font-size: 14px !important;
+    line-height: 16px !important;
+  }
+
+  /* 점프 SPACE 글자 */
+  #scene #mobile-actions
+  .mobile-action-btn[data-action="jump"] strong {
+    font-size: 10px !important;
+    line-height: 14px !important;
+  }
+
+  /* 공격·점프 설명 */
+  #scene #mobile-actions .mobile-action-btn small {
+    font-size: 9px !important;
+    line-height: 11px !important;
+  }
+
+}
+</style>
+  <!-- 상단 점프·앉기·공격 조작 안내 완전히 숨김 -->
+<style>
+  /* 홈페이지 최상단 조작키 안내 */
+  html body #jmc-header-help,
+  html body.jmc-compact-header #jmc-header-help,
+  html body.jmc-compact-header > header #jmc-header-help {
+    display: none !important;
+  }
+
+  /* 메타버스 상단의 기존 조작 안내 문구 */
+  html body .scene-wrap .scene-head
+  > div:first-child > p:last-of-type {
+    display: none !important;
+  }
+</style>
+  <!-- 캐릭터 선택 및 계정 설정 중 게임 HUD 숨김 -->
+<style>
+  /* 게스트 캐릭터 선택창이 열려 있을 때 */
+  body:has(#profile-modal:not([hidden]))
+  #jmc-hp-hud,
+
+  body:has(#profile-modal:not([hidden]))
+  #jmc-inventory-toggle,
+
+  body:has(#profile-modal:not([hidden]))
+  #jmc-missile-inventory,
+
+  body:has(#profile-modal:not([hidden]))
+  #jmc-inventory-panel,
+
+  /* 구글 계정 프로필 설정창이 열려 있을 때 */
+  body:has(#jmc-account-profile-modal:not([hidden]))
+  #jmc-hp-hud,
+
+  body:has(#jmc-account-profile-modal:not([hidden]))
+  #jmc-inventory-toggle,
+
+  body:has(#jmc-account-profile-modal:not([hidden]))
+  #jmc-missile-inventory,
+
+  body:has(#jmc-account-profile-modal:not([hidden]))
+  #jmc-inventory-panel {
+    display: none !important;
+  }
+</style>
+
+<!-- JMC iPhone Safari 모바일 배치 보정: 기존 PC 디자인 유지 -->
+<style id="jmc-ios-layout-fix-20261126">
+@media screen and (max-width: 980px) {
+  html, body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip !important;
+  }
+  body, main, main > .scene-wrap, main > aside {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  main {
+    display: flex !important;
+    flex-direction: column !important;
+    grid-template-columns: none !important;
+  }
+  main > .scene-wrap {
+    order: 0 !important;
+    width: 100% !important;
+    flex: 0 0 auto !important;
+  }
+  main > aside {
+    order: 1 !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  /* 좁은 아이폰에서 헤더 메뉴가 화면 밖으로 밀리지 않도록 정렬 */
+  html body.jmc-compact-header header {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 9px 10px !important;
+    gap: 8px !important;
+  }
+  html body.jmc-compact-header header .logo {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 15px !important;
+  }
+  html body.jmc-compact-header header .top {
+    display: flex !important;
+    flex-flow: row wrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 6px !important;
+    white-space: normal !important;
+  }
+  html body.jmc-compact-header header .top > .live,
+  html body.jmc-compact-header header .top > span:not(.live) {
+    flex: 0 0 auto !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+  html body.jmc-compact-header header #rename {
+    flex: 0 0 auto !important;
+    padding: 0 8px !important;
+    min-height: 32px !important;
+    font-size: 11px !important;
+  }
+  html body.jmc-compact-header #jmc-header-tools {
+    display: flex !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    align-items: center !important;
+  }
+  html body.jmc-compact-header #jmc-header-tools-line {
+    display: flex !important;
+    flex-flow: row wrap !important;
+    justify-content: center !important;
+    width: 100% !important;
+    gap: 6px !important;
+  }
+
+  /* Safari 주소창 크기 변화에 대응 */
+  #scene {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    height: 65vh !important;
+    height: 65svh !important;
+    min-height: 350px !important;
+    max-height: 650px !important;
+    overflow: hidden !important;
+  }
+  #scene > canvas {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* 조작 버튼과 채팅을 서로 다른 영역에 배치 */
+  html body #scene #mobile-controls {
+    position: absolute !important;
+    left: 10px !important;
+    right: auto !important;
+    bottom: 65px !important;
+    z-index: 40 !important;
+    touch-action: none;
+  }
+  html body #scene #mobile-actions {
+    position: absolute !important;
+    left: auto !important;
+    right: 10px !important;
+    bottom: 65px !important;
+    z-index: 40 !important;
+    touch-action: none;
+  }
+  html body #scene #mobile-actions [data-action="sit"] {
+    display: none !important;
+  }
+  html body #scene > .jmc-scene-chat {
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 8px !important;
+    width: calc(100% - 16px) !important;
+    max-width: calc(100% - 16px) !important;
+    z-index: 35 !important;
+  }
+  html body #scene:has(> .jmc-scene-chat:not(.jmc-chat-collapsed)) #mobile-controls,
+  html body #scene:has(> .jmc-scene-chat:not(.jmc-chat-collapsed)) #mobile-actions {
+    bottom: 170px !important;
+  }
+  html body #scene:has(> .jmc-scene-chat.jmc-chat-large) #mobile-controls,
+  html body #scene:has(> .jmc-scene-chat.jmc-chat-large) #mobile-actions {
+    display: none !important;
+  }
+
+  /* 인벤토리는 iPhone 화면 안에서 열리고 스크롤 가능 */
+  #jmc-inventory-panel:not([hidden]) {
+    position: fixed !important;
+    left: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: min(350px, calc(100vw - 16px)) !important;
+    max-height: calc(100vh - 32px) !important;
+    max-height: calc(100dvh - 32px - env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    z-index: 9999 !important;
+  }
+  #jmc-inventory-panel[hidden] {
+    display: none !important;
+  }
+  #jmc-inventory-craft {
+    min-height: 48px !important;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+}
+</style>
+
+
+<!-- 모바일 게임 조작 버튼: 길게 누르거나 드래그할 때 페이지 확대/스크롤 방지 -->
+<style id="jmc-mobile-touch-gesture-guard-style">
+@media (max-width: 980px), (pointer: coarse) {
+  #scene #mobile-controls,
+  #scene #mobile-controls *,
+  #scene #mobile-actions,
+  #scene #mobile-actions *,
+  #scene #jmc-glass-missile,
+  #scene #jmc-glass-missile *,
+  #scene #jmc-missile-inventory,
+  #scene #jmc-missile-inventory *,
+  #scene [data-action="missile"],
+  #scene [data-action="missile"] * {
+    touch-action: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  #scene #mobile-controls button,
+  #scene #mobile-actions button,
+  #scene #jmc-glass-missile,
+  #scene [data-action="missile"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+  /* 조이스틱 전용: iOS Safari 확대 / 선택 / 오버스크롤 억제 */
+  @media (max-width: 980px), (pointer: coarse) {
+    html body #scene #mobile-controls.jmc-joystick,
+    html body #scene #mobile-controls.jmc-joystick::before,
+    html body #scene #mobile-controls.jmc-joystick .jmc-joystick-thumb {
+      touch-action: none !important;
+      overscroll-behavior: none !important;
+      -webkit-user-select: none !important;
+      user-select: none !important;
+      -webkit-touch-callout: none !important;
+    }
+    html body #scene {
+      overscroll-behavior: contain !important;
+    }
+  }
+</style>
+<script id="jmc-mobile-touch-gesture-guard">
+(function () {
+  // 버튼에서 시작한 드래그만 브라우저 스크롤/확대 제스처에서 제외.
+  // 채팅·차트·인벤토리 등 다른 화면의 스크롤은 제한하지 않는다.
+  const selector = [
+    '#scene #mobile-controls',
+    '#scene #mobile-actions',
+    '#scene #jmc-glass-missile',
+    '#scene #jmc-missile-inventory',
+    '#scene [data-action="missile"]'
+  ].join(',');
+  let activeTouches = new Set();
+  let lastTouchStartAt = 0;
+  const isGameControl = target =>
+    target instanceof Element && Boolean(target.closest(selector));
+
+  document.addEventListener('touchstart', event => {
+    if (!isGameControl(event.target)) return;
+    for (const touch of event.changedTouches) activeTouches.add(touch.identifier);
+    lastTouchStartAt = Date.now();
+  }, {capture:true, passive:true});
+
+  document.addEventListener('touchmove', event => {
+    if (!activeTouches.size) return;
+    // 손가락이 조작 버튼을 벗어나도 터치가 끝날 때까지 화면 이동 방지
+    if (Array.from(event.changedTouches).some(t => activeTouches.has(t.identifier))) {
+      if (event.cancelable) event.preventDefault();
+    }
+  }, {capture:true, passive:false});
+
+  const finish = event => {
+    for (const touch of event.changedTouches) activeTouches.delete(touch.identifier);
+  };
+  document.addEventListener('touchend', finish, {capture:true, passive:true});
+  document.addEventListener('touchcancel', finish, {capture:true, passive:true});
+
+  document.addEventListener('contextmenu', event => {
+    if (isGameControl(event.target)) event.preventDefault();
+  }, {capture:true});
+
+  // iOS Safari: gesturestart 이후 gesturechange 단계에서 재확대되는 현상 방지
+  const blockGameGesture = event => {
+    if (isGameControl(event.target) || activeTouches.size) {
+      if (event.cancelable) event.preventDefault();
+    }
+  };
+  document.addEventListener('gesturestart', blockGameGesture, {capture:true, passive:false});
+  document.addEventListener('gesturechange', blockGameGesture, {capture:true, passive:false});
+  document.addEventListener('gestureend', blockGameGesture, {capture:true, passive:false});
+
+  // 조이스틱을 움직이는 도중 발생한 트랙패드형 확대 휠도 차단.
+  document.addEventListener('wheel', event => {
+    if (activeTouches.size && event.ctrlKey && event.cancelable) event.preventDefault();
+  }, {capture:true, passive:false});
+
+  window.addEventListener('blur', () => activeTouches.clear());
+})();
+</script>
+
+  <!-- MarketTrace 청산맵 이미지 새로고침: 중복 요청 및 이미지 실패 안내 -->
+  <script>
+    (function () {
+      const image = document.getElementById('jmc-markettrace-liquidation-image');
+      const error = document.getElementById('jmc-markettrace-liquidation-error');
+      const baseUrl = 'https://markettrace.ai/og/liquidation-heatmap/btc.png';
+      if (!image || !error) return;
+
+      let loading = false;
+      image.addEventListener('load', function () {
+        loading = false;
+        image.style.display = 'block';
+        error.style.display = 'none';
+      });
+      image.addEventListener('error', function () {
+        loading = false;
+        image.style.display = 'none';
+        error.style.display = 'block';
+      });
+
+      function refreshImage() {
+        if (document.hidden || loading) return;
+        loading = true;
+        image.src = baseUrl + '?t=' + Date.now();
+      }
+
+      setInterval(refreshImage, 60000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) refreshImage();
+      });
+    })();
+  </script>
+
+
+<!-- 모바일 헤더 최종 정렬: LIVE/접속자/설정 + 계정/효과음, 시계 숨김 -->
+<style id="jmc-mobile-header-clean-v2">
+@media screen and (max-width: 980px), (pointer: coarse) {
+  html body > header,
+  html body.jmc-compact-header > header {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+  }
+  html body > header .logo,
+  html body.jmc-compact-header > header .logo {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: none !important;
+    margin: 0 !important;
+    font-size: 16px !important;
+    line-height: 1.25 !important;
+  }
+  html body > header .top,
+  html body.jmc-compact-header > header .top {
+    display: grid !important;
+    grid-template-columns: max-content minmax(0, 1fr) max-content !important;
+    grid-template-areas:
+      "live online rename"
+      "account account tools" !important;
+    align-items: center !important;
+    justify-items: stretch !important;
+    justify-content: stretch !important;
+    flex-flow: unset !important;
+    flex-wrap: unset !important;
+    gap: 7px 8px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  html body.jmc-compact-header > header .top > .live {
+    grid-area: live !important;
+    order: unset !important;
+    justify-self: start !important;
+    width: auto !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+  html body.jmc-compact-header > header .top > span:not(.live) {
+    grid-area: online !important;
+    order: unset !important;
+    justify-self: center !important;
+    width: auto !important;
+    min-width: 0 !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+  html body.jmc-compact-header > header #rename {
+    grid-area: rename !important;
+    order: unset !important;
+    justify-self: end !important;
+    width: auto !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 0 9px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+  html body.jmc-compact-header > header #jmc-account-button {
+    grid-area: account !important;
+    order: unset !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    padding: 0 11px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    text-align: center !important;
+    font-size: 11px !important;
+  }
+  html body.jmc-compact-header > header #jmc-header-google-logout:not([hidden]) {
+    grid-column: 1 / 3 !important;
+    grid-row: 3 !important;
+    order: unset !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    height: 32px !important;
+    font-size: 11px !important;
+  }
+  html body.jmc-compact-header #jmc-header-tools {
+    grid-area: tools !important;
+    order: unset !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    justify-self: end !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: none !important;
+    margin: 0 !important;
+    gap: 0 !important;
+  }
+  html body.jmc-compact-header #jmc-header-tools-line {
+    display: flex !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    width: auto !important;
+    flex: none !important;
+    margin: 0 !important;
+  }
+  html body #lounge-clock,
+  html body.jmc-compact-header #lounge-clock {
+    display: none !important;
+  }
+  html body.jmc-compact-header #jmc-sfx-toggle {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: static !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 9px !important;
+    margin: 0 !important;
+    width: auto !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+  html body.jmc-compact-header #jmc-header-help {
+    display: none !important;
+  }
+}
+</style>
+
+
+<!-- 모바일: 게스트 설정과 Google 로그인 버튼 분리 -->
+<style id="jmc-mobile-auth-separated-v3">
+  #jmc-mobile-google-login { display: none; }
+  @media screen and (max-width: 980px), (pointer: coarse) {
+    html body.jmc-compact-header > header .top,
+    html body > header .top {
+      grid-template-columns: minmax(0,1fr) minmax(0,1fr) max-content !important;
+      grid-template-areas:
+        "live online rename"
+        "account google tools" !important;
+      gap: 7px 6px !important;
+    }
+    html body #jmc-mobile-google-login {
+      display: inline-flex !important;
+      grid-area: google !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      height: 34px !important;
+      min-height: 34px !important;
+      padding: 0 8px !important;
+      margin: 0 !important;
+      box-sizing: border-box !important;
+      border: 1px solid #a3bad1 !important;
+      border-radius: 8px !important;
+      background: #f7f9fd !important;
+      color: #243245 !important;
+      font: 700 11px Arial,sans-serif !important;
+      white-space: nowrap !important;
+      cursor: pointer !important;
+    }
+    html body #jmc-mobile-google-login[hidden] { display: none !important; }
+    html body #jmc-account-button {
+      grid-area: account !important;
+      min-width: 0 !important;
+      padding: 0 8px !important;
+      font-size: 11px !important;
+    }
+    html body #jmc-header-tools { grid-area: tools !important; }
+    html body #jmc-header-google-logout:not([hidden]) {
+      grid-column: 1 / -1 !important;
+      grid-row: 3 !important;
+    }
+    html body #lounge-clock { display: none !important; }
+  }
+</style>
+<script>
+(function () {
+  function setupMobileAuth() {
+    const google = document.getElementById('jmc-mobile-google-login');
+    const account = document.getElementById('jmc-account-button');
+    const originalGoogle = document.getElementById('jmc-google-login');
+    const logout = document.getElementById('jmc-header-google-logout');
+    if (!google || !account || !originalGoogle || !logout) return;
+
+    function hasSavedProfile() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('jmc-profile') || 'null');
+        return !!(saved && typeof saved.name === 'string' && saved.name.trim());
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function isGoogleSignedIn() {
+      return !logout.hidden && logout.style.display !== 'none';
+    }
+
+    function syncLabels() {
+      const signedIn = isGoogleSignedIn();
+      const accountLabel = (signedIn || hasSavedProfile())
+        ? '캐릭터 설정' : '게스트 입장';
+      if (account.textContent !== accountLabel) account.textContent = accountLabel;
+
+      const googleLabel = signedIn ? 'Google 로그아웃' : 'Google 로그인';
+      if (google.textContent !== googleLabel) google.textContent = googleLabel;
+      google.setAttribute('aria-label', googleLabel);
+      google.hidden = !signedIn && originalGoogle.hidden;
+    }
+
+    google.addEventListener('click', function () {
+      if (originalGoogle.disabled) return;
+      if (isGoogleSignedIn()) {
+        // 실제 서버 로그아웃 처리기는 기존 app.js에 유지한다.
+        logout.click();
+        return;
+      }
+      if (originalGoogle.hidden) {
+        window.alert('현재 Google 로그인을 이용할 수 없습니다.');
+        return;
+      }
+      originalGoogle.click();
+    });
+
+    new MutationObserver(syncLabels).observe(logout, {
+      attributes: true, attributeFilter: ['hidden', 'style']
+    });
+    new MutationObserver(syncLabels).observe(originalGoogle, {
+      attributes: true, attributeFilter: ['hidden']
+    });
+    window.addEventListener('jmc-profile-updated', syncLabels);
+    window.addEventListener('storage', syncLabels);
+    window.addEventListener('pageshow', syncLabels);
+    syncLabels();
+  }
+  window.addEventListener('load', setupMobileAuth, { once: true });
+})();
+</script>
+
+
+<!-- 모바일: 효과음 토글 복구 및 Google 로그인 킬·데스 저장 안내 -->
+<style id="jmc-mobile-sfx-kd-v4">
+  #jmc-mobile-google-kd-note { display: none; }
+  @media screen and (max-width: 980px), (pointer: coarse) {
+    html body.jmc-compact-header > header .top {
+      grid-template-columns: minmax(0,1fr) minmax(0,1fr) max-content !important;
+      grid-template-areas:
+        "live online rename"
+        "account google tools"
+        "note note note" !important;
+      gap: 6px !important;
+    }
+    html body.jmc-compact-header #jmc-header-tools {
+      grid-area: tools !important;
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      justify-content: flex-end !important;
+      width: auto !important;
+      max-width: none !important;
+      min-width: max-content !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: visible !important;
+    }
+    html body.jmc-compact-header #jmc-header-tools-line {
+      display: flex !important;
+      width: auto !important;
+      flex: 0 0 auto !important;
+      justify-content: flex-end !important;
+      align-items: center !important;
+      min-width: max-content !important;
+      overflow: visible !important;
+    }
+    html body.jmc-compact-header #jmc-sfx-toggle {
+      display: inline-flex !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      position: static !important;
+      width: auto !important;
+      min-width: 88px !important;
+      height: 34px !important;
+      min-height: 34px !important;
+      margin: 0 !important;
+      padding: 0 7px !important;
+      border-radius: 8px !important;
+      flex: 0 0 auto !important;
+      font: 700 10px Arial, sans-serif !important;
+      white-space: nowrap !important;
+      cursor: pointer !important;
+      pointer-events: auto !important;
+    }
+    html body.jmc-compact-header #jmc-mobile-google-kd-note {
+      display: block !important;
+      grid-area: note !important;
+      width: 100% !important;
+      text-align: center !important;
+      font: 11px/1.4 Arial,sans-serif !important;
+      color: #a7c6df !important;
+      padding: 2px 0 0 !important;
+      margin: 0 !important;
+      white-space: normal !important;
+    }
+    html body.jmc-compact-header #jmc-mobile-google-kd-note[hidden] { display:none !important; }
+    html body.jmc-compact-header #jmc-header-google-logout:not([hidden]) {
+      grid-column: 1 / -1 !important;
+      grid-row: 4 !important;
+    }
+    html body.jmc-compact-header #lounge-clock { display: none !important; }
+  }
+</style>
+<script id="jmc-mobile-sfx-kd-script">
+(function () {
+  function initMobileSfxAndKd() {
+    const top = document.querySelector('header .top');
+    const google = document.getElementById('jmc-mobile-google-login');
+    if (!top || !google) return;
+
+    let note = document.getElementById('jmc-mobile-google-kd-note');
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'jmc-mobile-google-kd-note';
+      note.textContent = 'Google 로그인 시 킬·데스 기록 저장';
+      google.insertAdjacentElement('afterend', note);
+    }
+
+    // 기존 app.js에서 만든 ON/OFF 버튼을 그대로 사용해 저장·음소거 기능 보존.
+    const sfx = document.getElementById('jmc-sfx-toggle');
+    if (sfx) {
+      let tools = document.getElementById('jmc-header-tools');
+      let line = document.getElementById('jmc-header-tools-line');
+      if (!tools) {
+        tools = document.createElement('div');
+        tools.id = 'jmc-header-tools';
+        top.appendChild(tools);
+      }
+      if (!line) {
+        line = document.createElement('div');
+        line.id = 'jmc-header-tools-line';
+        tools.prepend(line);
+      }
+      if (sfx.parentElement !== line) line.appendChild(sfx);
+    }
+
+    const logout = document.getElementById('jmc-header-google-logout');
+    function sync() {
+      const signedIn = !!logout && !logout.hidden && logout.style.display !== 'none';
+      note.hidden = signedIn;
+    }
+    if (logout) new MutationObserver(sync).observe(logout, {
+      attributes: true, attributeFilter: ['hidden', 'style']
+    });
+    sync();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMobileSfxAndKd, {once:true});
+  } else {
+    initMobileSfxAndKd();
+  }
+})();
+</script>
+
+
+<!-- 모바일 헤더: 좌측 LIVE + 인원 / 중앙 여백 / 우측 캐릭터 설정 -->
+<style id="jmc-mobile-live-left-chat-text-v6">
+  @media screen and (max-width: 980px), (pointer: coarse) {
+    html body > header .top,
+    html body.jmc-compact-header > header .top {
+      grid-template-columns: max-content max-content minmax(0,1fr) max-content !important;
+      grid-template-areas:
+        "live online . rename"
+        "account account google tools"
+        "note note note note" !important;
+      align-items: center !important;
+      column-gap: 5px !important;
+      row-gap: 7px !important;
+    }
+    /* 첫 줄: LIVE와 0명을 왼쪽에 붙이고, 가운데는 여백 */
+    html body > header .top > .live,
+    html body.jmc-compact-header > header .top > .live {
+      grid-area: live !important;
+      justify-self: start !important;
+      align-self: center !important;
+      text-align: left !important;
+      margin: 0 !important;
+    }
+    html body > header .top > span:not(.live),
+    html body.jmc-compact-header > header .top > span:not(.live) {
+      grid-area: online !important;
+      justify-self: start !important;
+      align-self: center !important;
+      width: auto !important;
+      margin: 0 !important;
+      font-size: 0 !important; /* '접속자' 텍스트 대신 0명만 표기 */
+      white-space: nowrap !important;
+    }
+    html body > header .top > span:not(.live) > #online,
+    html body.jmc-compact-header > header .top > span:not(.live) > #online {
+      font-size: 11px !important;
+      font-weight: 600 !important;
+    }
+    html body > header .top > span:not(.live)::after,
+    html body.jmc-compact-header > header .top > span:not(.live)::after {
+      content: "명";
+      font-size: 11px !important;
+    }
+    html body > header #rename,
+    html body.jmc-compact-header > header #rename {
+      grid-area: rename !important;
+      justify-self: end !important;
+      align-self: center !important;
+      text-align: center !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      margin: 0 !important;
+    }
+    /* 둘째 줄: 게스트 / Google / 효과음 */
+    html body > header #jmc-account-button,
+    html body.jmc-compact-header > header #jmc-account-button {
+      grid-area: account !important;
+      justify-self: stretch !important;
+      width: 100% !important;
+    }
+    html body > header #jmc-mobile-google-login,
+    html body.jmc-compact-header > header #jmc-mobile-google-login {
+      grid-area: google !important;
+      justify-self: stretch !important;
+      width: 100% !important;
+    }
+    html body > header #jmc-header-tools,
+    html body.jmc-compact-header > header #jmc-header-tools {
+      grid-area: tools !important;
+      justify-self: end !important;
+    }
+    html body > header #jmc-mobile-google-kd-note,
+    html body.jmc-compact-header > header #jmc-mobile-google-kd-note {
+      grid-area: note !important;
+    }
+    html body > header #jmc-header-google-logout:not([hidden]),
+    html body.jmc-compact-header > header #jmc-header-google-logout:not([hidden]) {
+      grid-column: 1 / -1 !important;
+      grid-row: 4 !important;
+    }
+    html body #lounge-clock { display: none !important; }
+  }
+  /* 채팅 미수신 안내와 채팅 입력 안내의 글꼴·크기·톤을 통일 */
+  html body #scene > .jmc-scene-chat #messages:empty::before,
+  html body #scene > .jmc-scene-chat #chat-form #chat-input,
+  html body #scene > .jmc-scene-chat #chat-form #chat-input::placeholder {
+    font-family: Arial, sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 400 !important;
+    letter-spacing: 0 !important;
+  }
+  html body #scene > .jmc-scene-chat #messages:empty::before,
+  html body #scene > .jmc-scene-chat #chat-form #chat-input::placeholder {
+    color: #b0c0d0 !important;
+    opacity: 1 !important;
+  }
+</style>
+
+
+<!-- 모바일 헤더: 게스트/Google/효과음 3열과 첫 줄의 열 위치를 정확히 맞춤 -->
+<style id="jmc-mobile-header-cell-centered-v7">
+@media screen and (max-width: 980px), (pointer: coarse) {
+  html body > header .top,
+  html body.jmc-compact-header > header .top {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-areas:
+      "status . rename"
+      "account google tools"
+      "note note note" !important;
+    gap: 7px 6px !important;
+    align-items: center !important;
+    width: 100% !important;
+  }
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {
+    grid-area: status !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    justify-self: stretch !important;
+    gap: 5px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+  }
+  html body > header #jmc-live-status > .live,
+  html body.jmc-compact-header > header #jmc-live-status > .live {
+    display: inline !important;
+    position: static !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+    line-height: 20px !important;
+    white-space: nowrap !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+    display: inline !important;
+    position: static !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 0 !important;
+    line-height: 20px !important;
+    white-space: nowrap !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count #online,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count #online {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count::after,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count::after {
+    content: "명" !important;
+    font-size: 11px !important;
+  }
+  html body > header #rename,
+  html body.jmc-compact-header > header #rename {
+    grid-area: rename !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    justify-self: stretch !important;
+    align-self: center !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+  }
+  html body > header #jmc-account-button,
+  html body.jmc-compact-header > header #jmc-account-button {
+    grid-area: account !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+  }
+  html body > header #jmc-mobile-google-login,
+  html body.jmc-compact-header > header #jmc-mobile-google-login {
+    grid-area: google !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+  }
+  html body > header #jmc-header-tools,
+  html body.jmc-compact-header > header #jmc-header-tools {
+    grid-area: tools !important;
+    justify-self: center !important;
+    justify-content: center !important;
+    max-width: 100% !important;
+  }
+  html body > header #jmc-header-tools-line,
+  html body.jmc-compact-header > header #jmc-header-tools-line {
+    justify-content: center !important;
+  }
+  html body > header #jmc-mobile-google-kd-note,
+  html body.jmc-compact-header > header #jmc-mobile-google-kd-note {
+    grid-area: note !important;
+    justify-self: stretch !important;
+    text-align: center !important;
+  }
+  html body > header #jmc-header-google-logout:not([hidden]),
+  html body.jmc-compact-header > header #jmc-header-google-logout:not([hidden]) {
+    grid-column: 1 / -1 !important;
+    grid-row: 4 !important;
+  }
+}
+</style>
+<script id="jmc-mobile-header-status-wrapper-v7">
+(function () {
+  function wrapLiveStatus() {
+    const top = document.querySelector('header .top');
+    if (!top || document.getElementById('jmc-live-status')) return;
+    const live = top.querySelector(':scope > .live');
+    const online = Array.from(top.children).find(el => el.tagName === 'SPAN' && el.querySelector('#online'));
+    if (!live || !online) return;
+    const status = document.createElement('div');
+    status.id = 'jmc-live-status';
+    online.classList.add('jmc-live-count');
+    top.insertBefore(status, live);
+    status.appendChild(live);
+    status.appendChild(online);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wrapLiveStatus, { once: true });
+  } else {
+    wrapLiveStatus();
+  }
+})();
+</script>
+
+
+<!-- JMC 모바일: HUD 스크롤 잔상 및 터치 제스처 안정화 (20261128) -->
+<style id="jmc-mobile-hud-scroll-touch-fix">
+@media (max-width:980px), (pointer:coarse) {
+  /* Safari 주소창이 접혀도 메타버스 영역이 계속 늘었다 줄지 않도록 안정적인 뷰포트 높이 사용 */
+  html body #scene {
+    height: 65svh !important;
+    min-height: 350px !important;
+    max-height: 650px !important;
+    overflow: clip !important;
+    isolation: isolate;
+    overscroll-behavior: contain !important;
+  }
+  html body #scene #mobile-controls,
+  html body #scene #mobile-controls *,
+  html body #scene #mobile-actions,
+  html body #scene #mobile-actions *,
+  html body #scene #jmc-missile-inventory,
+  html body #scene [data-action="missile"] {
+    touch-action: none !important;
+    overscroll-behavior: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+  /* 게임 영역이 완전히 화면 밖으로 내려가면 고정 HUD도 사라지게 처리 */
+  html body.jmc-game-outside-viewport #jmc-missile-inventory,
+  html body.jmc-game-outside-viewport #jmc-glass-controls,
+  html body.jmc-game-outside-viewport #jmc-hp-hud,
+  html body.jmc-game-outside-viewport #mobile-controls,
+  html body.jmc-game-outside-viewport #mobile-actions,
+  html body.jmc-game-outside-viewport #scene [data-action="missile"] {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+</style>
+<script id="jmc-mobile-hud-visibility-and-gesture">
+(function () {
+  'use strict';
+  const mobile = () => window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+  function init() {
+    const scene = document.getElementById('scene');
+    if (!scene) return;
+    let pending = false;
+    function syncVisibility() {
+      pending = false;
+      if (!mobile()) {
+        document.body.classList.remove('jmc-game-outside-viewport');
+        return;
+      }
+      const rect = scene.getBoundingClientRect();
+      const visible = rect.bottom > 0 && rect.top < window.innerHeight;
+      document.body.classList.toggle('jmc-game-outside-viewport', !visible);
+    }
+    function scheduleSync() {
+      if (!pending) {
+        pending = true;
+        requestAnimationFrame(syncVisibility);
+      }
+    }
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('resize', scheduleSync, { passive: true });
+    window.visualViewport?.addEventListener('resize', scheduleSync, { passive: true });
+    syncVisibility();
+
+    // 화면 확대를 유발하는 '조작 키에서의 연속 두 번 탭'만 방지.
+    // 일반 탭과 화면 다른 영역의 확대/스크롤은 유지한다.
+    const controlSelector = '#mobile-controls, #mobile-actions, #jmc-missile-inventory, [data-action="missile"]';
+    let lastTap = 0;
+    scene.addEventListener('touchend', event => {
+      if (!mobile() || !event.target.closest?.(controlSelector) || event.changedTouches.length !== 1) return;
+      const now = Date.now();
+      if (now - lastTap < 300 && event.cancelable) event.preventDefault();
+      lastTap = now;
+    }, { capture: true, passive: false });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once: true});
+  else init();
+})();
+</script>
+
+
+<!-- 모바일 헤더 최종 보정: 게스트 / Google / 효과음 3개 버튼 동일 폭·높이·중앙 정렬 -->
+<style id="jmc-mobile-auth-sfx-equal-cells-v8">
+@media screen and (max-width: 980px), (pointer: coarse) {
+  html body > header .top {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-areas:
+      "status . rename"
+      "account google tools"
+      "note note note" !important;
+    column-gap: 6px !important;
+    align-items: center !important;
+  }
+  html body > header #jmc-account-button,
+  html body > header #jmc-mobile-google-login,
+  html body > header #jmc-sfx-toggle {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    padding: 0 4px !important;
+    border-radius: 8px !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
+  html body > header #jmc-account-button { grid-area: account !important; justify-self: stretch !important; }
+  html body > header #jmc-mobile-google-login { grid-area: google !important; justify-self: stretch !important; }
+  html body > header #jmc-mobile-google-login[hidden] { display: none !important; }
+  html body > header #jmc-header-tools {
+    grid-area: tools !important;
+    justify-self: stretch !important;
+    align-self: stretch !important;
+    display: flex !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    align-items: center !important;
+    overflow: visible !important;
+  }
+  html body > header #jmc-header-tools-line {
+    display: flex !important;
+    flex: 1 1 100% !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  html body > header #jmc-sfx-toggle {
+    flex: 1 1 100% !important;
+    justify-self: stretch !important;
+    position: static !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+}
+</style>
+
+
+<!-- 모바일 조작 제스처 차단 및 보스 꼬리 경고 문구만 숨김: 바닥 공격 범위는 유지 -->
+<style id="jmc-mobile-input-tail-popup-fix-20261128">
+@media (max-width: 980px), (pointer: coarse) {
+  html, body { overscroll-behavior-x: none !important; }
+  #scene, #scene canvas, #scene #mobile-controls,
+  #scene #mobile-controls *, #scene #mobile-actions,
+  #scene #mobile-actions * {
+    touch-action: none !important;
+    -ms-touch-action: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+  #scene #mobile-controls, #scene #mobile-actions {
+    -webkit-tap-highlight-color: transparent !important;
+    overscroll-behavior: contain !important;
+  }
+  /* 3D 캔버스·공격 범위 메시 등은 숨기지 않는다. */
+  .jmc-mobile-tail-notice-hidden { display: none !important; }
+}
+</style>
+<script id="jmc-mobile-input-tail-popup-guard-20261128">
+(function(){
+  'use strict';
+  const isMobile = () => matchMedia('(max-width:980px), (pointer:coarse)').matches;
+  const controlSelector = '#scene #mobile-controls, #scene #mobile-actions, #scene [data-action="missile"], #scene #jmc-glass-missile';
+  let pointerOnControl = false;
+  let lastTouchEnd = 0;
+  const onControl = target => target instanceof Element && !!target.closest(controlSelector);
+
+  // 모바일에서 이동 조작 중 웹페이지가 스크롤/확대되는 기본 동작만 차단.
+  document.addEventListener('touchmove', event => {
+    if (!isMobile()) return;
+    if ((pointerOnControl || onControl(event.target)) && event.cancelable) event.preventDefault();
+  }, {capture: true, passive: false});
+  document.addEventListener('touchstart', event => {
+    if (isMobile() && onControl(event.target)) pointerOnControl = true;
+  }, {capture: true, passive: true});
+  const endTouch = event => {
+    if (!isMobile() || !pointerOnControl) return;
+    if (event.type === 'touchend' && event.changedTouches.length === 1) {
+      const now = Date.now();
+      if (now - lastTouchEnd < 380 && event.cancelable) event.preventDefault();
+      lastTouchEnd = now;
+    }
+    if (!event.touches || event.touches.length === 0) pointerOnControl = false;
+  };
+  document.addEventListener('touchend', endTouch, {capture:true, passive:false});
+  document.addEventListener('touchcancel', endTouch, {capture:true, passive:false});
+  document.addEventListener('dblclick', event => {
+    if (isMobile() && onControl(event.target) && event.cancelable) event.preventDefault();
+  }, {capture:true});
+  for(const name of ['gesturestart','gesturechange','gestureend']) {
+    document.addEventListener(name, event => {
+      if (isMobile() && (pointerOnControl || onControl(event.target)) && event.cancelable) event.preventDefault();
+    }, {capture:true, passive:false});
+  }
+  window.addEventListener('blur', () => { pointerOnControl = false; });
+
+  // 별도 boss-client.js에서 생성하는 일반 텍스트 알림만 모바일에서 가림.
+  // 주의: WebGL 캔버스에 그리는 바닥의 붉은 원형 공격 범위는 건드리지 않음.
+  const isTailNotice = text => /(?:고래|보스|꼬리).{0,22}(?:꼬리|공격|경고|준비)|꼬리.{0,22}(?:공격|경고|준비)/.test(text);
+  function hideTailNotices(root){
+    if (!isMobile() || !(root instanceof Element)) return;
+    const walker=document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    let el=root;
+    while(el){
+      if (el !== document.body && !el.matches('script,style,canvas,svg,#scene,#mobile-controls,#mobile-actions,button,input,textarea')) {
+        // 짧은 경고 메시지만 대상으로 함. 차트/채팅/게임 영역의 상위 컨테이너는 제외.
+        const t=(el.textContent||'').trim();
+        if (t.length > 0 && t.length < 110 && isTailNotice(t) && el.children.length < 4) {
+          const contentChildren=[...el.children].filter(c=>c.textContent.trim());
+          if (!contentChildren.some(c=>isTailNotice(c.textContent))) {
+            if (!el.closest('#messages,#chat-messages,#scene-chat,.jmc-scene-chat')) el.classList.add('jmc-mobile-tail-notice-hidden');
+          }
+        }
+      }
+      el=walker.nextNode();
+    }
+  }
+  function init(){
+    hideTailNotices(document.body);
+    const observer=new MutationObserver(changes => {
+      if(!isMobile()) return;
+      for(const ch of changes){
+        if(ch.type==='characterData') hideTailNotices(ch.target.parentElement);
+        for(const node of ch.addedNodes){
+          if(node instanceof Element) hideTailNotices(node);
+          else if(node.nodeType===Node.TEXT_NODE) hideTailNotices(node.parentElement);
+        }
+      }
+    });
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true}); else init();
+})();
+</script>
+
+
+<!-- 모바일 조이스틱 레이아웃·브라우저 제스처 방지 최종 보정 -->
+<style id="jmc-mobile-joystick-lock-final">
+@media (max-width:980px), (pointer:coarse) {
+  html body #scene #mobile-controls.jmc-joystick,
+  html body #scene #mobile-controls.jmc-joystick * {
+    touch-action: none !important;
+    overscroll-behavior: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+  html.jmc-joystick-active #scene {
+    overscroll-behavior: none !important;
+    contain: layout style !important;
+  }
+  html.jmc-joystick-active #scene canvas {
+    touch-action: none !important;
+  }
+}
+</style>
+
+<!-- 모바일 조이스틱 스크롤 고정 + 로켓 HUD 게임 영역 귀속 (20261128) -->
+<style id="jmc-mobile-scroll-rocket-definitive">
+@media (max-width:980px), (pointer:coarse) {
+  html body #scene #mobile-controls,
+  html body #scene #mobile-controls *,
+  html body #scene #mobile-actions,
+  html body #scene #mobile-actions * {
+    touch-action:none !important;
+    overscroll-behavior:none !important;
+    -webkit-user-select:none !important;
+    user-select:none !important;
+  }
+  /* 로켓 HUD의 fixed 위치를 게임 영역 기준 absolute로 전환 */
+  html body #scene #jmc-missile-inventory {
+    position:absolute !important;
+    transform:none !important;
+  }
+  /* 게임 화면을 떠나면 로켓 버튼만 숨기고 다른 페이지는 정상 스크롤 */
+  html body.jmc-rocket-outside-game #jmc-missile-inventory,
+  html body.jmc-rocket-outside-game #jmc-glass-missile,
+  html body.jmc-rocket-outside-game #scene [data-action="missile"] {
+    visibility:hidden !important;
+    pointer-events:none !important;
+  }
+}
+</style>
+<script id="jmc-mobile-scroll-rocket-definitive-script">
+(function(){
+  'use strict';
+  const mobile = () => window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+  function init(){
+    const scene=document.getElementById('scene');
+    const stick=document.getElementById('mobile-controls');
+    if(!scene || !stick)return;
+    let active=false;
+    let scrollTop=0;
+    let scrollLeft=0;
+    let lockedHeight='';
+    let raf=0;
+    const scrollRoot=document.scrollingElement||document.documentElement;
+    const isStick=target=>target instanceof Element && (target===stick||stick.contains(target));
+
+    function begin(e){
+      if(!mobile()||!isStick(e.target)||active)return;
+      active=true;
+      scrollTop=scrollRoot.scrollTop;
+      scrollLeft=scrollRoot.scrollLeft;
+      lockedHeight=scene.style.height;
+      // iOS 주소창이 움직여도 게임 상자의 픽셀 높이는 흔들리지 않도록 고정.
+      scene.style.setProperty('height',scene.getBoundingClientRect().height+'px','important');
+    }
+    function end(){
+      if(!active)return;
+      active=false;
+      scene.style.removeProperty('height');
+      if(lockedHeight)scene.style.height=lockedHeight;
+      cancelAnimationFrame(raf);
+    }
+    // 브라우저가 손가락 이동을 페이지 스크롤로 해석하는 것을 캡처 단계부터 차단.
+    stick.addEventListener('touchstart',begin,{capture:true,passive:true});
+    stick.addEventListener('pointerdown',begin,{capture:true});
+    const prevent=e=>{
+      if(!mobile())return;
+      if((active||isStick(e.target))&&e.cancelable)e.preventDefault();
+    };
+    window.addEventListener('touchmove',prevent,{capture:true,passive:false});
+    window.addEventListener('gesturestart',prevent,{capture:true,passive:false});
+    window.addEventListener('gesturechange',prevent,{capture:true,passive:false});
+    window.addEventListener('scroll',()=>{
+      if(!active)return;
+      cancelAnimationFrame(raf);
+      raf=requestAnimationFrame(()=>{
+        if(active&&(scrollRoot.scrollTop!==scrollTop||scrollRoot.scrollLeft!==scrollLeft))
+          window.scrollTo(scrollLeft,scrollTop);
+      });
+    },{passive:true});
+    ['touchend','touchcancel','pointerup','pointercancel','lostpointercapture'].forEach(type=>{
+      stick.addEventListener(type,end,{capture:false,passive:true});
+    });
+    window.addEventListener('blur',end);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)end();});
+
+    // 모바일 미사일 HUD 배치는 아래 ITEM-앵커 스크립트 한 곳에서만 관리.
+    let scheduled=false;
+    const schedule=()=>{
+      if(scheduled)return;
+      scheduled=true;
+      requestAnimationFrame(()=>{scheduled=false;updateRocket();});
+    };
+    function updateRocket(){
+      if(!mobile()){
+        document.body.classList.remove('jmc-rocket-outside-game');
+        return;
+      }
+      const rect=scene.getBoundingClientRect();
+      // 씬이 상단으로 밀려 올라가면 로켓은 게임 UI와 함께 사라져야 한다.
+      const visible=rect.top>=-40 && rect.bottom>90 && rect.top<window.innerHeight-70;
+      document.body.classList.toggle('jmc-rocket-outside-game',!visible);
+    }
+    new MutationObserver(schedule).observe(scene,{childList:true});
+    const rocketObserver=new MutationObserver(()=>{
+      if(document.getElementById('jmc-missile-inventory')?.parentElement!==scene)schedule();
+    });
+    rocketObserver.observe(document.body,{childList:true});
+    window.addEventListener('scroll',schedule,{passive:true});
+    window.addEventListener('resize',schedule,{passive:true});
+    window.visualViewport?.addEventListener('resize',schedule,{passive:true});
+    schedule();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
+<!-- 모바일 미사일 버튼: ITEM 버튼 아래 정렬 (기존 조이스틱 화면 고정 코드는 유지) -->
+<style id="jmc-mobile-rocket-under-item-fix">
+@media (max-width:980px), (pointer:coarse) {
+  html body #scene #jmc-missile-inventory {
+    position: absolute !important;
+    right: auto !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+    box-sizing: border-box !important;
+  }
+  html body.jmc-rocket-item-outside #scene #jmc-missile-inventory {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+</style>
+<script id="jmc-mobile-rocket-under-item-script">
+(function () {
+  'use strict';
+  const isMobile = () => window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+  const scene = document.getElementById('scene');
+  if (!scene) return;
+  let scheduled = false;
+  function positionMissile() {
+    scheduled = false;
+    const item = document.getElementById('jmc-inventory-toggle');
+    const rocket = document.getElementById('jmc-missile-inventory');
+    if (!item || !rocket || !isMobile()) {
+      document.body.classList.remove('jmc-rocket-item-outside');
+      return;
+    }
+    // fixed ITEM과 absolute 로켓의 좌표계를 변환한다.
+    if (rocket.parentElement !== scene) scene.appendChild(rocket);
+    const itemRect = item.getBoundingClientRect();
+    const sceneRect = scene.getBoundingClientRect();
+    const gap = 6;
+    const left = itemRect.left - sceneRect.left;
+    const top = itemRect.bottom - sceneRect.top + gap;
+    const visible = itemRect.width > 0 && itemRect.height > 0 &&
+      sceneRect.bottom > 0 && sceneRect.top < window.innerHeight &&
+      top >= 0 && top + Math.max(rocket.offsetHeight, 40) <= scene.clientHeight;
+    document.body.classList.toggle('jmc-rocket-item-outside', !visible);
+    if (!visible) return;
+    rocket.style.setProperty('left', left + 'px', 'important');
+    rocket.style.setProperty('top', top + 'px', 'important');
+    rocket.style.setProperty('width', itemRect.width + 'px', 'important');
+    rocket.style.setProperty('max-width', itemRect.width + 'px', 'important');
+  }
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(positionMissile);
+  }
+  // 인벤토리/미사일 버튼이 비동기로 생성돼도 배치한다.
+  new MutationObserver(schedule).observe(document.body, {childList: true, subtree: true});
+  window.addEventListener('scroll', schedule, {passive: true});
+  window.addEventListener('resize', schedule, {passive: true});
+  window.visualViewport?.addEventListener('resize', schedule, {passive: true});
+  window.addEventListener('orientationchange', schedule, {passive: true});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule, {once: true});
+  schedule();
+})();
+</script>
+
+<!-- 모바일 🚀 발사 버튼: 조작키 컨테이너 내부에 고정해 위치 튐 방지 -->
+<style id="jmc-mobile-missile-stable-control-20261130">
+@media (max-width:980px), (pointer:coarse) {
+  html body #scene #mobile-actions #jmc-mobile-missile-fire {
+    position: relative !important;
+    inset: auto !important;
+    display: flex !important;
+    flex: 0 0 48px !important;
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+    min-height: 48px !important;
+    margin: 0 auto 4px !important;
+    transform: none !important;
+    touch-action: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+}
+@media (min-width:981px) and (pointer:fine) {
+  #jmc-mobile-missile-fire { display:none !important; }
+}
+</style>
+
+
+<!-- 모바일 LIVE / 접속자 상태바 디자인 최종 보정 (20261130) -->
+<style id="jmc-mobile-premium-presence-bar-20261130">
+@media screen and (max-width:980px), (pointer:coarse) {
+  /* 기존 헤더 기능은 유지하고 첫 줄의 공간 배분만 다시 정렬 */
+  html body > header .top,
+  html body.jmc-compact-header > header .top {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) !important;
+    grid-template-areas:
+      "status status rename"
+      "account google tools"
+      "note note note" !important;
+    column-gap: 8px !important;
+    row-gap: 8px !important;
+    align-items: center !important;
+  }
+
+  /* LIVE + 접속자 수를 하나의 정돈된 글래스 상태바로 표시 */
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {
+    grid-area: status !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+    gap: 9px !important;
+    border: 1px solid rgba(133,166,190,.30) !important;
+    border-radius: 10px !important;
+    background: linear-gradient(115deg,rgba(25,48,69,.96),rgba(11,26,43,.93)) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 5px 16px rgba(0,0,0,.13) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+  }
+
+  html body > header #jmc-live-status > .live,
+  html body.jmc-compact-header > header #jmc-live-status > .live {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 10px 0 0 !important;
+    border-right: 1px solid rgba(184,207,224,.20) !important;
+    font: 800 10px/1 Arial,sans-serif !important;
+    letter-spacing: .65px !important;
+    color: #ff858c !important;
+    text-shadow: 0 0 9px rgba(255,91,108,.22) !important;
+    white-space: nowrap !important;
+  }
+
+  /* 기존 코드의 font-size:0 및 '명' 추가 가상요소 제거 */
+  html body > header #jmc-live-status > .jmc-live-count,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex: 0 1 auto !important;
+    gap: 3px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font: 600 10px/1 Arial,sans-serif !important;
+    color: #b8cad9 !important;
+    white-space: nowrap !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count::after,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count::after {
+    content: none !important;
+    display: none !important;
+  }
+  html body > header #jmc-live-status #online,
+  html body.jmc-compact-header > header #jmc-live-status #online {
+    font: 800 13px/1 Arial,sans-serif !important;
+    color: #f0f8ff !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  /* 우측 설정 버튼은 상태바와 같은 높이로 수평 정렬 */
+  html body > header #rename,
+  html body.jmc-compact-header > header #rename {
+    grid-area: rename !important;
+    box-sizing: border-box !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    border-radius: 10px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+}
+@media screen and (max-width:360px) {
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {
+    gap: 5px !important;
+    padding: 0 7px !important;
+  }
+  html body > header #jmc-live-status > .live,
+  html body.jmc-compact-header > header #jmc-live-status > .live {
+    padding-right: 6px !important;
+    font-size: 9px !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+    font-size: 9px !important;
+  }
+}
+</style>
+
+
+
+<!-- 모바일 헤더: LIVE/접속자 바로 옆 공지사항 칸 (PC 및 기존 조작 기능 미변경) -->
+<style id="jmc-mobile-header-notice-20261130">
+  #jmc-mobile-notice-button, #jmc-mobile-notice-overlay { display:none; }
+  @media (max-width:980px), (pointer:coarse) {
+    html body > header .top,
+    html body.jmc-compact-header > header .top {
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, .83fr) minmax(0, 1fr) !important;
+      grid-template-areas:
+        "status notice rename"
+        "account google tools"
+        "note note note" !important;
+      gap: 8px 6px !important;
+    }
+    html body > header #jmc-live-status,
+    html body.jmc-compact-header > header #jmc-live-status {
+      grid-area:status !important;
+      min-width:0 !important;
+      height:36px !important;
+      padding:0 7px !important;
+      gap:5px !important;
+      justify-content:center !important;
+    }
+    html body > header #jmc-live-status > .live,
+    html body.jmc-compact-header > header #jmc-live-status > .live {
+      padding-right:5px !important;
+      letter-spacing:0 !important;
+      font-size:9px !important;
+    }
+    /* 좁은 화면에는 '접속자' 장문을 제거하고 LIVE / 0명만 표시 */
+    html body > header #jmc-live-status > .jmc-live-count,
+    html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+      font-size:0 !important;
+      gap:0 !important;
+    }
+    html body > header #jmc-live-status > .jmc-live-count #online,
+    html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count #online {
+      font-size:12px !important;
+    }
+    html body > header #jmc-live-status > .jmc-live-count::after,
+    html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count::after {
+      display:inline !important;
+      content:"명" !important;
+      font:600 10px/1 Arial,sans-serif !important;
+      color:#cedce7 !important;
+    }
+    html body > header #jmc-mobile-notice-button,
+    html body.jmc-compact-header > header #jmc-mobile-notice-button {
+      grid-area:notice !important;
+      display:inline-flex !important;
+      align-items:center !important;
+      justify-content:center !important;
+      justify-self:stretch !important;
+      box-sizing:border-box !important;
+      width:100% !important;
+      min-width:0 !important;
+      height:36px !important;
+      min-height:36px !important;
+      padding:0 5px !important;
+      margin:0 !important;
+      border:1px solid rgba(202,169,111,.53) !important;
+      border-radius:10px !important;
+      background:linear-gradient(130deg,rgba(62,53,44,.97),rgba(28,38,49,.96)) !important;
+      color:#f6dfb0 !important;
+      box-shadow:inset 0 1px rgba(255,255,255,.06),0 4px 12px rgba(0,0,0,.12) !important;
+      font:700 10px/1 Arial,sans-serif !important;
+      white-space:nowrap !important;
+      cursor:pointer !important;
+      touch-action:manipulation !important;
+      -webkit-tap-highlight-color:transparent !important;
+    }
+    html body > header #rename,
+    html body.jmc-compact-header > header #rename {
+      grid-area:rename !important;
+      height:36px !important;
+      min-height:36px !important;
+      font-size:10px !important;
+      padding:0 5px !important;
+    }
+    #jmc-mobile-notice-overlay:not([hidden]) {
+      display:flex !important;
+      position:fixed !important;
+      inset:0 !important;
+      z-index:20050 !important;
+      align-items:center !important;
+      justify-content:center !important;
+      padding:18px !important;
+      background:rgba(2,10,18,.72) !important;
+      box-sizing:border-box !important;
+    }
+    #jmc-mobile-notice-dialog {
+      box-sizing:border-box;
+      width:min(100%,370px);
+      padding:18px;
+      border:1px solid rgba(215,185,130,.38);
+      border-radius:16px;
+      background:linear-gradient(145deg,#172c3f,#0b1b2c);
+      color:#e8f2fa;
+      box-shadow:0 20px 55px rgba(0,0,0,.4);
+      font-family:Arial,sans-serif;
+    }
+    #jmc-mobile-notice-dialog h2 { margin:0; font-size:16px; color:#f1d7a7; }
+    #jmc-mobile-notice-dialog p { margin:16px 0 20px; font-size:13px; line-height:1.7; color:#c4d4e1; }
+    #jmc-mobile-notice-close {
+      display:block;
+      width:100%;
+      min-height:38px;
+      border:1px solid rgba(166,190,209,.4);
+      border-radius:9px;
+      background:#243f57;
+      color:#fff;
+      font:700 12px Arial,sans-serif;
+      cursor:pointer;
+    }
+  }
+</style>
+<script id="jmc-mobile-header-notice-init-20261130">
+(function(){
+  'use strict';
+  function init(){
+    const top=document.querySelector('header .top');
+    const status=document.getElementById('jmc-live-status');
+    if(!top || !status || document.getElementById('jmc-mobile-notice-button'))return;
+    const button=document.createElement('button');
+    button.id='jmc-mobile-notice-button';
+    button.type='button';
+    button.textContent='📢 공지사항';
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-expanded','false');
+    status.insertAdjacentElement('afterend',button);
+
+    const overlay=document.createElement('div');
+    overlay.id='jmc-mobile-notice-overlay';
+    overlay.hidden=true;
+    overlay.innerHTML='<div id="jmc-mobile-notice-dialog" role="dialog" aria-modal="true" aria-labelledby="jmc-mobile-notice-title" tabindex="-1"><h2 id="jmc-mobile-notice-title">📢 공지사항</h2><p>현재 등록된 공지사항이 없습니다.</p><button id="jmc-mobile-notice-close" type="button">닫기</button></div>';
+    document.body.appendChild(overlay);
+    const close=overlay.querySelector('#jmc-mobile-notice-close');
+    function hide(){overlay.hidden=true;button.setAttribute('aria-expanded','false');button.focus();}
+    button.addEventListener('click',()=>{
+      overlay.hidden=false;
+      button.setAttribute('aria-expanded','true');
+      close.focus();
+    });
+    close.addEventListener('click',hide);
+    overlay.addEventListener('click',e=>{if(e.target===overlay)hide();});
+    document.addEventListener('keydown',e=>{if(!overlay.hidden && e.key==='Escape')hide();});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
+
+<!-- PC 프리미엄 원라인 헤더: 기존 모바일 UI 및 버튼 로직 보존 -->
+<style id="jmc-pc-premium-one-line-20261130">
+@media screen and (min-width:981px) and (pointer:fine) {
+  html body.jmc-compact-header > header,
+  html body > header {
+    box-sizing:border-box !important;
+    display:flex !important;
+    flex-direction:row !important;
+    flex-wrap:nowrap !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    min-height:62px !important;
+    height:auto !important;
+    padding:10px clamp(10px,1.3vw,22px) !important;
+    gap:clamp(8px,1vw,18px) !important;
+    background:linear-gradient(115deg,#0d1b2a,#101f30) !important;
+    border-bottom:1px solid rgba(168,191,209,.17) !important;
+  }
+  html body > header .logo,
+  html body.jmc-compact-header > header .logo {
+    flex:0 0 auto !important;
+    width:auto !important;
+    max-width:245px !important;
+    min-width:0 !important;
+    margin:0 !important;
+    font-size:clamp(15px,1.35vw,19px) !important;
+    line-height:1.1 !important;
+    white-space:nowrap !important;
+    letter-spacing:-.45px !important;
+  }
+  html body > header .logo small,
+  html body.jmc-compact-header > header .logo small {display:none !important;}
+  html body > header .top,
+  html body.jmc-compact-header > header .top {
+    box-sizing:border-box !important;
+    display:flex !important;
+    flex:0 1 auto !important;
+    flex-direction:row !important;
+    flex-wrap:nowrap !important;
+    align-items:center !important;
+    justify-content:flex-end !important;
+    gap:clamp(4px,.5vw,9px) !important;
+    width:auto !important;
+    max-width:calc(100% - 170px) !important;
+    min-width:0 !important;
+    padding:0 !important;
+    margin:0 0 0 auto !important;
+    white-space:nowrap !important;
+  }
+  html body > header .top > *,
+  html body.jmc-compact-header > header .top > * {flex-shrink:0 !important;}
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {
+    box-sizing:border-box !important;
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:5px !important;
+    width:auto !important;
+    height:34px !important;
+    padding:0 clamp(6px,.65vw,12px) !important;
+    margin:0 !important;
+    border:1px solid #3d7568 !important;
+    border-radius:9px !important;
+    background:#14283a !important;
+    box-shadow:0 2px 9px rgba(0,0,0,.1) !important;
+  }
+  html body > header #jmc-live-status > .live,
+  html body.jmc-compact-header > header #jmc-live-status > .live {
+    display:inline !important;
+    position:static !important;
+    width:auto !important;
+    height:auto !important;
+    min-height:0 !important;
+    padding:0 !important;
+    margin:0 !important;
+    border:0 !important;
+    background:transparent !important;
+    color:#aaf2d4 !important;
+    font:700 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    white-space:nowrap !important;
+  }
+  html body > header #jmc-live-status > .jmc-live-count,
+  html body.jmc-compact-header > header #jmc-live-status > .jmc-live-count {
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:3px !important;
+    position:static !important;
+    width:auto !important;
+    height:auto !important;
+    padding:0 !important;
+    margin:0 !important;
+    background:transparent !important;
+    border:0 !important;
+    font:600 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    color:#e4edf6 !important;
+    white-space:nowrap !important;
+  }
+  html body > header #jmc-live-status #online,
+  html body.jmc-compact-header > header #jmc-live-status #online {font:700 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;color:#fff !important;}
+  html body > header #jmc-live-status .jmc-live-count::after,
+  html body.jmc-compact-header > header #jmc-live-status .jmc-live-count::after {display:none !important;content:none !important;}
+  html body > header #jmc-mobile-notice-button,
+  html body.jmc-compact-header > header #jmc-mobile-notice-button,
+  html body > header #rename,
+  html body.jmc-compact-header > header #rename,
+  html body > header #jmc-account-button,
+  html body.jmc-compact-header > header #jmc-account-button,
+  html body > header #jmc-mobile-google-login,
+  html body.jmc-compact-header > header #jmc-mobile-google-login,
+  html body > header #jmc-header-google-logout:not([hidden]),
+  html body.jmc-compact-header > header #jmc-header-google-logout:not([hidden]) {
+    box-sizing:border-box !important;
+    display:inline-flex !important;
+    position:static !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:auto !important;
+    max-width:none !important;
+    min-width:0 !important;
+    height:34px !important;
+    min-height:34px !important;
+    margin:0 !important;
+    padding:0 clamp(7px,.8vw,12px) !important;
+    border:1px solid #4c637b !important;
+    border-radius:9px !important;
+    background:#192d40 !important;
+    color:#e7f0f7 !important;
+    font:600 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    white-space:nowrap !important;
+    cursor:pointer !important;
+  }
+  html body > header #jmc-mobile-notice-button,
+  html body.jmc-compact-header > header #jmc-mobile-notice-button {
+    display:inline-flex !important;
+    border-color:#9f865b !important;
+    background:#242c35 !important;
+    color:#f1d6a5 !important;
+  }
+  html body > header #jmc-mobile-google-login,
+  html body.jmc-compact-header > header #jmc-mobile-google-login {
+    background:#e8edf3 !important;
+    border-color:#e8edf3 !important;
+    color:#24364c !important;
+    font-weight:700 !important;
+  }
+  html body > header #jmc-mobile-google-login[hidden],
+  html body.jmc-compact-header > header #jmc-mobile-google-login[hidden] {display:none !important;}
+  html body > header #jmc-header-tools,
+  html body.jmc-compact-header > header #jmc-header-tools,
+  html body > header #jmc-header-tools-line,
+  html body.jmc-compact-header > header #jmc-header-tools-line {
+    display:inline-flex !important;
+    flex:0 0 auto !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:clamp(4px,.5vw,9px) !important;
+    width:auto !important;
+    min-width:0 !important;
+    height:auto !important;
+    padding:0 !important;
+    margin:0 !important;
+  }
+  html body > header #lounge-clock,
+  html body.jmc-compact-header > header #lounge-clock {
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    position:static !important;
+    box-sizing:border-box !important;
+    width:auto !important;
+    height:34px !important;
+    min-height:34px !important;
+    margin:0 !important;
+    padding:0 clamp(6px,.7vw,11px) !important;
+    border:1px solid #4c637b !important;
+    border-radius:9px !important;
+    background:#192d40 !important;
+    color:#d9e7f3 !important;
+    font:600 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    white-space:nowrap !important;
+  }
+  html body > header #jmc-sfx-toggle,
+  html body.jmc-compact-header > header #jmc-sfx-toggle {
+    box-sizing:border-box !important;
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    position:static !important;
+    width:auto !important;
+    height:34px !important;
+    min-height:34px !important;
+    padding:0 clamp(7px,.8vw,12px) !important;
+    margin:0 !important;
+    border-width:1.5px !important;
+    border-style:solid !important;
+    border-color:#41c58e !important;
+    border-radius:9px !important;
+    background:#192d40 !important;
+    color:#e7f0f7 !important;
+    box-shadow:none !important;
+    font:600 clamp(10px,.8vw,12px)/1 Arial,sans-serif !important;
+    white-space:nowrap !important;
+    cursor:pointer !important;
+  }
+  html body > header #jmc-sfx-toggle.jmc-sfx-off,
+  html body.jmc-compact-header > header #jmc-sfx-toggle.jmc-sfx-off {border-color:#d66d7d !important;}
+  html body > header #jmc-sfx-toggle.jmc-sfx-on,
+  html body.jmc-compact-header > header #jmc-sfx-toggle.jmc-sfx-on {border-color:#41c58e !important;}
+  html body > header #jmc-header-help,
+  html body.jmc-compact-header > header #jmc-header-help {display:none !important;}
+  html body > header #jmc-mobile-google-kd-note,
+  html body.jmc-compact-header > header #jmc-mobile-google-kd-note {display:none !important;}
+  #jmc-mobile-notice-overlay:not([hidden]) {
+    position:fixed !important;
+    inset:0 !important;
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    z-index:20050 !important;
+    background:rgba(2,10,18,.75) !important;
+    padding:22px !important;
+    box-sizing:border-box !important;
+  }
+  #jmc-mobile-notice-dialog {
+    box-sizing:border-box !important;
+    width:min(100%,420px) !important;
+    padding:22px !important;
+    border:1px solid rgba(215,185,130,.38) !important;
+    border-radius:16px !important;
+    background:linear-gradient(145deg,#172c3f,#0b1b2c) !important;
+    color:#e8f2fa !important;
+    box-shadow:0 20px 55px rgba(0,0,0,.4) !important;
+    font-family:Arial,sans-serif !important;
+  }
+  #jmc-mobile-notice-dialog h2 {margin:0 !important;font-size:17px !important;color:#f1d7a7 !important;}
+  #jmc-mobile-notice-dialog p {margin:16px 0 20px !important;font-size:13px !important;line-height:1.7 !important;color:#c4d4e1 !important;}
+  #jmc-mobile-notice-close {display:block !important;width:100% !important;min-height:38px !important;border:1px solid rgba(166,190,209,.4) !important;border-radius:9px !important;background:#243f57 !important;color:#fff !important;font:700 12px Arial,sans-serif !important;cursor:pointer !important;}
+}
+@media screen and (min-width:981px) and (pointer:fine) and (max-width:1199px) {
+  html body > header .logo,
+  html body.jmc-compact-header > header .logo {font-size:15px !important;letter-spacing:-.8px !important;}
+  html body > header .top,
+  html body.jmc-compact-header > header .top {gap:3px !important;}
+  html body > header #jmc-live-status,
+  html body.jmc-compact-header > header #jmc-live-status {gap:3px !important;padding:0 5px !important;}
+  html body > header #jmc-mobile-notice-button,
+  html body > header #rename,
+  html body > header #jmc-account-button,
+  html body > header #jmc-mobile-google-login,
+  html body > header #lounge-clock,
+  html body > header #jmc-sfx-toggle,
+  html body.jmc-compact-header > header #jmc-mobile-notice-button,
+  html body.jmc-compact-header > header #rename,
+  html body.jmc-compact-header > header #jmc-account-button,
+  html body.jmc-compact-header > header #jmc-mobile-google-login,
+  html body.jmc-compact-header > header #lounge-clock,
+  html body.jmc-compact-header > header #jmc-sfx-toggle {padding-left:5px !important;padding-right:5px !important;font-size:10px !important;}
+}
+</style>
+<script id="jmc-pc-premium-one-line-init-20261130">
+(function(){
+  'use strict';
+  function init(){
+    const sfx=document.getElementById('jmc-sfx-toggle');
+    if(!sfx)return;
+    function sync(){
+      const on=/효과음\s*ON/i.test(sfx.textContent||'');
+      sfx.classList.toggle('jmc-sfx-on',on);
+      sfx.classList.toggle('jmc-sfx-off',!on);
+      sfx.setAttribute('aria-pressed',String(on));
+    }
+    sync();
+    new MutationObserver(sync).observe(sfx,{childList:true,characterData:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
+<!-- 로그인 상태별 버튼 일원화: 모바일 중복 로그아웃 숨김 -->
+<style id="jmc-auth-button-state-fix-20261130">
+@media screen and (max-width:980px), (pointer:coarse) {
+  html body > header #jmc-header-google-logout,
+  html body.jmc-compact-header > header #jmc-header-google-logout,
+  html body > header #jmc-header-google-logout:not([hidden]),
+  html body.jmc-compact-header > header #jmc-header-google-logout:not([hidden]) {
+    display:none !important;
+  }
+}
+</style>
+
+<!-- POLYVERSE 모바일 채팅 적응형 레이아웃: 3단계 전용, HUD와 중첩 방지 -->
+<style id="polyverse-mobile-chat-responsive-20261130">
+@media (max-width:980px), (pointer:coarse) {
+  /* 채팅은 씬 내부에 유지하되, 다른 게임 버튼보다 위에 배치 */
+  html body #scene > .jmc-scene-chat {
+    box-sizing:border-box !important;
+    max-width:calc(100% - 16px) !important;
+  }
+
+  /* 큰 채팅: 고래 상태 표시줄 아래부터 게임 화면 하단까지 반응형으로 활용 */
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) {
+    position:absolute !important;
+    inset:clamp(62px, 13%, 90px) 8px 8px 8px !important;
+    width:auto !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    z-index:1100 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    gap:8px !important;
+    padding:10px !important;
+    border:1px solid rgba(183,208,233,.33) !important;
+    border-radius:16px !important;
+    background:rgba(8,20,34,.96) !important;
+    box-shadow:0 10px 30px rgba(0,0,0,.46) !important;
+    overflow:hidden !important;
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+  }
+
+  /* 메시지 부분만 유동적으로 스크롤; 입력창은 늘 아래에 고정 */
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) #messages {
+    display:block !important;
+    flex:1 1 auto !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    margin:0 !important;
+    padding:10px 12px !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+    border-radius:12px !important;
+    background:rgba(12,27,43,.83) !important;
+  }
+  html body #scene > .jmc-scene-chat.jmc-chat-stage-2:not(.jmc-chat-typing) #chat-form {
+    flex:0 0 auto !important;
+    width:100% !important;
+    min-width:0 !important;
+    margin:0 !important;
+  }
+
+  /* 확대된 채팅을 읽거나 입력하는 동안에만 HUD를 자동 접는다. */
+    html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-inventory-panel,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #mobile-controls,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #mobile-actions,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-mobile-missile-fire,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-stage-2) #jmc-glass-controls,
+    html body:has(#scene > .jmc-scene-chat.jmc-chat-typing) #mobile-controls,
+  html body:has(#scene > .jmc-scene-chat.jmc-chat-typing) #mobile-actions {
+    visibility:hidden !important;
+    pointer-events:none !important;
+  }
+
+  /* iOS 키보드가 표시되면 기존 visualViewport 위치 보정 로직 우선 */
+  html body #scene > .jmc-scene-chat.jmc-chat-typing {
+    z-index:1300 !important;
+    max-height:calc(100dvh - var(--jmc-keyboard-inset,0px) - 20px) !important;
+  }
+}
+</style>
+
+<!-- POLYVERSE: 중복 캐릭터 설정 버튼 최종 정리 (기존 참조 노드 유지) -->
+<style id="polyverse-single-character-button-final-20261130">
+  html body > header .top button#rename,
+  html body.jmc-compact-header > header .top button#rename,
+  html body > header button#rename,
+  html body.jmc-compact-header > header button#rename {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+</style>
+<script id="polyverse-single-character-button-lock-20261130">
+(function () {
+  'use strict';
+  function hideLegacyRenameButton() {
+    const legacy = document.getElementById('rename');
+    if (!legacy) return;
+    // app.js의 기존 요소 참조와 이벤트는 유지하고, UI에서만 제외한다.
+    legacy.style.setProperty('display', 'none', 'important');
+    legacy.style.setProperty('visibility', 'hidden', 'important');
+    legacy.style.setProperty('pointer-events', 'none', 'important');
+    legacy.setAttribute('aria-hidden', 'true');
+    legacy.tabIndex = -1;
+  }
+  hideLegacyRenameButton();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', hideLegacyRenameButton, {once:true});
+  }
+  window.addEventListener('load', hideLegacyRenameButton, {once:true});
+})();
+</script>
+  
+<!-- 모바일 HP 숨김 및 아이템 HUD 상단 정렬 -->
+<style id="jmc-mobile-compact-hud">
+@media (max-width:980px), (pointer:coarse) {
+
+  /* 모바일 HP 표시만 숨김 */
+  html body #jmc-hp-hud,
+  html body #scene #jmc-hp-hud {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  /* ITEM 기존 디자인 유지 */
+  html body #jmc-inventory-toggle {
+    position: fixed !important;
+  }
+}
+</style>
+
+</body>
+
+
+</html>
