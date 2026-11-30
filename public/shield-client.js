@@ -254,6 +254,10 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
     }
   }, true);
   const shieldWorldScale=new THREE.Vector3();
+  // 회전 중인 3D 모델의 중심을 매 프레임 실제 월드 좌표로 변환한다.
+  // 임시 벡터를 재사용해 모바일에서 불필요한 메모리 할당을 피한다.
+  const shieldLocalCenter=new THREE.Vector3();
+  const shieldTorsoCenter=new THREE.Vector3();
   function update(now) {
     // HP -> ITEM -> 미사일 -> 실드 순서로 정렬.
     // HP만 줄이면 기존 ITEM/미사일 위치 계산은 자동으로 따라간다.
@@ -315,19 +319,36 @@ export function createShieldClient({THREE,scene,sceneEl,getAvatar,getOthers,getM
       const life=Math.max(0,(s.until-Date.now())/1000);
       const pulse=.5+.5*Math.sin(now*.007);
       const slowPulse=.5+.5*Math.sin(now*.0035+(s.startedAt||0)*.001);
-      // 캐릭터 루트가 아닌 실제 몸통(bodyGroup) 월드 원점을 따른다.
-      // 몸통 바운딩과 점프/앉기 보정에 따라 보호막 중심이 어긋나지 않도록 한다.
+      // 캐릭터 몸통의 로컬 중심을 월드 좌표로 변환해 보호막을 정렬한다.
+      // 기존처럼 worldPosition + y만 더하면 모델 회전·몸통 스케일 변경 시
+      // 실제 표시 중심과 불일치할 수 있다.
       const body=avatar.userData?.bodyGroup;
       if(body){
-        body.updateWorldMatrix(true,false);
-        body.getWorldPosition(s.group.position);
+        body.updateWorldMatrix(true,true);
         body.getWorldScale(shieldWorldScale);
-        // 모델 기준 높이 약 2.9의 중앙: 몸통 원점에서 1.45 높이
-        s.group.position.y+=1.45*shieldWorldScale.y;
+        shieldLocalCenter.set(0,1.45,0);
+        body.localToWorld(shieldLocalCenter);
+        s.group.position.copy(shieldLocalCenter);
+
+        // 이치고 GLB는 검과 리깅 때문에 모델 원점이 실제 몸통 중심과
+        // 다를 수 있다. 화면상의 몸통(spine)을 좌우·앞뒤 정렬 기준으로 쓴다.
+        const torso=avatar.userData?.ichigoModel?.getObjectByName('spine.003');
+        if(torso){
+          torso.getWorldPosition(shieldTorsoCenter);
+          const dx=shieldTorsoCenter.x-s.group.position.x;
+          const dz=shieldTorsoCenter.z-s.group.position.z;
+          // 리깅 이상값 또는 공격 중 과도한 흔들림은 무시한다.
+          if(Number.isFinite(dx)&&Number.isFinite(dz)&&Math.hypot(dx,dz)<.9){
+            s.group.position.x=shieldTorsoCenter.x;
+            s.group.position.z=shieldTorsoCenter.z;
+          }
+        }
       }else{
-        avatar.getWorldPosition(s.group.position);
+        avatar.updateWorldMatrix(true,false);
         avatar.getWorldScale(shieldWorldScale);
-        s.group.position.y+=1.45*shieldWorldScale.y;
+        shieldLocalCenter.set(0,1.45,0);
+        avatar.localToWorld(shieldLocalCenter);
+        s.group.position.copy(shieldLocalCenter);
       }
       // 모델의 월드 크기에 맞춰 실드도 확대/축소한다.
       const worldRadius=Math.max(.5,Math.abs(shieldWorldScale.x));
