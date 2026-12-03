@@ -1,3 +1,4 @@
+import { createDolphinSystem } from './dolphin-system.js';
 import {createMissileSystem} from './missile-server.js';
 import {createShieldSystem} from './shield-system.js';
 import express from 'express';
@@ -357,16 +358,28 @@ function presence() {
 const raid = await createBossRaid({clients, send, broadcast});
 // 고래 처치 이벤트에만 후킹: 기존 레이드·고래의 결정 보상 로직은 유지.
 const shieldSystem = await createShieldSystem({clients,send,broadcast});
+// 2페이즈 돌고래 부하: 보스 HP 변화와 동기화한다.
+let dolphins = null;
 const originalRaidHit = raid.hit.bind(raid);
 raid.hit = (...args) => {
   const before = raid.snapshot();
   const result = originalRaidHit(...args);
   const after = raid.snapshot();
   if (before.state === 'active' && after.state === 'loot') {
-    void shieldSystem.onBossDefeat(after.id,after.defeatedAt);
+    void shieldSystem.onBossDefeat(after.id, after.defeatedAt);
   }
+  dolphins?.onRaidState(after);
   return result;
 };
+
+dolphins = createDolphinSystem({
+  clients,
+  send,
+  broadcast,
+  raid,
+  shieldSystem,
+  presence
+});
 
 const googleAuth = await createGoogleAuth(app);
 // ========================================
@@ -529,7 +542,8 @@ const missileSystem = createMissileSystem({
   raid,
   recordPvpKill,
   presence,
-  shieldSystem
+  shieldSystem,
+  dolphins
 });
 mountAdmin(app, {
   clients,
@@ -1027,6 +1041,7 @@ z: 5,
   });
 
   raid.sendSnapshot(ws);
+  dolphins.sendSnapshot(ws);
   presence();
 
   // ======================================
@@ -1726,6 +1741,25 @@ function updateMagicCollisions() {
       endX,
       endZ
     );
+
+    // 이용자·고래·돌고래 중 실제 탄환에 가장 먼저 닿는 대상을 판정.
+    const dolphinPoint = dolphins.collision(
+      shot,
+      startX,
+      startZ,
+      endX,
+      endZ
+    );
+
+    if (
+      dolphinPoint &&
+      (!nearest || dolphinPoint.t < nearest.t) &&
+      (!bossPoint || dolphinPoint.t < bossPoint.t)
+    ) {
+      magicShots.splice(i, 1);
+      dolphins.hit(dolphinPoint.id, 1, shot.id);
+      continue;
+    }
 
     if (
       bossPoint &&
