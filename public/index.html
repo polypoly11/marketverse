@@ -2052,13 +2052,25 @@ document.addEventListener('DOMContentLoaded', function () {
       display: none !important;
     }
 
-    /* 2단계: 최신 채팅 3줄 */
-    body #scene > .jmc-scene-chat.jmc-chat-stage-1 #messages {
-      height: 83px !important;
-      min-height: 83px !important;
-      max-height: 83px !important;
-      overflow-y: hidden !important;
-    }
+
+/* 2단계: 최신 채팅 3개 메시지 잘림 방지 */
+body #scene > .jmc-scene-chat.jmc-chat-stage-1 #messages {
+  box-sizing: border-box !important;
+  height: max-content !important;
+  min-height: 83px !important;
+  max-height: min(170px, 28dvh) !important;
+
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+
+  padding-top: 8px !important;
+  padding-bottom: 12px !important;
+
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  overflow-wrap: anywhere;
+}
+
 
     body #scene > .jmc-scene-chat.jmc-chat-stage-1
     #messages > .msg:nth-last-child(n+4) {
