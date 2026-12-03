@@ -7,6 +7,83 @@ import {createBossClient} from './boss-client.js?v=20261130-preload-v1';
 import {createDolphinClient} from './dolphin-client.js?v=20261203-phase2-v1';
 const $ = id => document.getElementById(id);
 
+// Mobile-only compact left HUD: inventory -> missile -> shield.
+// Keep the inventory dialog and desktop layout untouched; positioning of
+// missile and shield is still handled by the existing alignment scripts.
+const compactLeftHudStyle = document.createElement('style');
+compactLeftHudStyle.id = 'jmc-compact-mobile-left-hud-20261203';
+compactLeftHudStyle.textContent = `
+  @media (max-width: 980px), (pointer: coarse) {
+    html body #jmc-inventory-toggle {
+      width: 52px !important;
+      height: 54px !important;
+      min-width: 52px !important;
+      min-height: 54px !important;
+      max-width: 52px !important;
+      max-height: 54px !important;
+      box-sizing: border-box !important;
+      padding: 3px 2px !important;
+      border-radius: 9px !important;
+    }
+    html body #jmc-inventory-toggle .jmc-item-content {
+      gap: 2px !important;
+      justify-content: center !important;
+    }
+    html body #jmc-inventory-toggle .jmc-item-label {
+      font-size: 9px !important;
+      height: 12px !important;
+      line-height: 12px !important;
+      letter-spacing: -0.35px !important;
+    }
+    html body #jmc-inventory-toggle .jmc-item-count {
+      font-size: 13px !important;
+      height: 16px !important;
+      line-height: 16px !important;
+    }
+    html body #scene #jmc-missile-inventory,
+    html body #jmc-missile-inventory {
+      width: 52px !important;
+      min-width: 52px !important;
+      max-width: 52px !important;
+      height: 54px !important;
+      min-height: 54px !important;
+      max-height: 54px !important;
+      padding: 5px 2px 4px !important;
+      border-radius: 9px !important;
+      font-size: 10px !important;
+      line-height: 1.2 !important;
+      box-sizing: border-box !important;
+    }
+    html body #jmc-missile-inventory > div {
+      font-size: 10px !important;
+      line-height: 1.2 !important;
+    }
+    html body #jmc-shield-controls {
+      box-sizing: border-box !important;
+      max-width: 52px !important;
+      max-height: 54px !important;
+    }
+    html body #jmc-shield-controls #jmc-shield-use {
+      padding: 3px 1px !important;
+      border-radius: 9px !important;
+      gap: 2px !important;
+      font-size: 10px !important;
+    }
+    html body #jmc-shield-controls .jmc-shield-symbol {
+      width: 22px !important;
+      height: 22px !important;
+    }
+    html body #jmc-shield-controls .jmc-shield-count {
+      font-size: 11px !important;
+    }
+    html body #jmc-shield-controls #jmc-shield-timer {
+      font-size: 9px !important;
+    }
+  }
+`;
+document.head.appendChild(compactLeftHudStyle);
+
+
 const animals = [
   ['seal','아기물개','🦭',0xe9f0ed],
   ['dog','강아지','🐶',0xc9945b],
