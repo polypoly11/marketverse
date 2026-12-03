@@ -4618,6 +4618,124 @@ window.addEventListener('keyup',e=>{
   });
 })();
 
+// 모바일 조작키를 누른 채 드래그할 때 브라우저 주소창/하단 툴바가
+// 접혔다 펴지며 게임 화면 높이가 바뀌는 현상을 방지한다.
+// 공격(A), 점프, 미사일, 이동 조이스틱에만 적용한다.
+// 조작이 끝나면 기존 페이지 스크롤 기능을 그대로 복구한다.
+(function installMobileControlPageScrollLock(){
+  const mobile=()=>window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+  const controlSelector='#scene #mobile-controls, #scene #mobile-actions';
+  const activeTouchIds=new Set();
+  const activePointerIds=new Set();
+  let saved=null;
+
+  function isControl(target){
+    return target instanceof Element && Boolean(target.closest(controlSelector));
+  }
+
+  function lockPage(){
+    if(saved || !mobile())return;
+    const html=document.documentElement;
+    const body=document.body;
+    const scrollY=window.scrollY;
+    const scrollX=window.scrollX;
+    saved={
+      scrollX,scrollY,
+      htmlOverflow:html.style.overflow,
+      htmlOverscroll:html.style.overscrollBehavior,
+      bodyOverflow:body.style.overflow,
+      bodyPosition:body.style.position,
+      bodyTop:body.style.top,
+      bodyLeft:body.style.left,
+      bodyRight:body.style.right,
+      bodyWidth:body.style.width,
+      bodyOverscroll:body.style.overscrollBehavior
+    };
+    html.style.overflow='hidden';
+    html.style.overscrollBehavior='none';
+    body.style.overflow='hidden';
+    body.style.overscrollBehavior='none';
+    // 페이지 자체를 고정해야 모바일 브라우저 UI가 스크롤에 반응하지 않는다.
+    body.style.position='fixed';
+    body.style.top=`-${scrollY}px`;
+    body.style.left=`-${scrollX}px`;
+    body.style.right='0';
+    body.style.width='100%';
+  }
+
+  function unlockPage(force=false){
+    if(!saved || (!force && (activeTouchIds.size || activePointerIds.size)))return;
+    const old=saved;
+    saved=null;
+    const html=document.documentElement;
+    const body=document.body;
+    html.style.overflow=old.htmlOverflow;
+    html.style.overscrollBehavior=old.htmlOverscroll;
+    body.style.overflow=old.bodyOverflow;
+    body.style.position=old.bodyPosition;
+    body.style.top=old.bodyTop;
+    body.style.left=old.bodyLeft;
+    body.style.right=old.bodyRight;
+    body.style.width=old.bodyWidth;
+    body.style.overscrollBehavior=old.bodyOverscroll;
+    window.scrollTo(old.scrollX,old.scrollY);
+  }
+
+  // pointerdown은 기존 공격키/조이스틱 핸들러보다 먼저 실행된다.
+  document.addEventListener('pointerdown',event=>{
+    if(!mobile() || event.pointerType!=='touch' || !isControl(event.target))return;
+    activePointerIds.add(event.pointerId);
+    lockPage();
+  },{capture:true});
+
+  const finishPointer=event=>{
+    activePointerIds.delete(event.pointerId);
+    unlockPage();
+  };
+  document.addEventListener('pointerup',finishPointer,{capture:true});
+  document.addEventListener('pointercancel',finishPointer,{capture:true});
+  document.addEventListener('lostpointercapture',finishPointer,{capture:true});
+
+  document.addEventListener('touchstart',event=>{
+    if(!mobile() || !isControl(event.target))return;
+    for(const touch of event.changedTouches)activeTouchIds.add(touch.identifier);
+    lockPage();
+    if(event.cancelable)event.preventDefault();
+  },{capture:true,passive:false});
+
+  // 손가락이 버튼 경계를 벗어나도 터치가 끝날 때까지 스크롤을 차단한다.
+  document.addEventListener('touchmove',event=>{
+    if(!mobile() || !activeTouchIds.size)return;
+    if([...event.touches].some(t=>activeTouchIds.has(t.identifier)) && event.cancelable){
+      event.preventDefault();
+    }
+  },{capture:true,passive:false});
+
+  const finishTouch=event=>{
+    for(const touch of event.changedTouches)activeTouchIds.delete(touch.identifier);
+    unlockPage();
+  };
+  document.addEventListener('touchend',finishTouch,{capture:true,passive:true});
+  document.addEventListener('touchcancel',finishTouch,{capture:true,passive:true});
+
+  const preventGesture=event=>{
+    if(mobile() && saved && event.cancelable)event.preventDefault();
+  };
+  document.addEventListener('gesturestart',preventGesture,{capture:true,passive:false});
+  document.addEventListener('gesturechange',preventGesture,{capture:true,passive:false});
+
+  window.addEventListener('blur',()=>{
+    activeTouchIds.clear();
+    activePointerIds.clear();
+    unlockPage(true);
+  });
+  window.addEventListener('pagehide',()=>{
+    activeTouchIds.clear();
+    activePointerIds.clear();
+    unlockPage(true);
+  });
+})();
+
 const controls=$('mobile-controls');
 
 const mobileJoystick={
