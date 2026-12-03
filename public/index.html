@@ -2186,12 +2186,17 @@ body #scene > .jmc-scene-chat.jmc-chat-stage-1 #messages {
     );
 
     // 큰 창을 열면 최신 메시지가 보이도록 이동
-    if (stage === 2) {
+
+
+    // 채팅창을 펼치면 최신 메시지로 이동
+    if (stage === 1 || stage === 2) {
       requestAnimationFrame(function () {
         messages.scrollTop = messages.scrollHeight;
       });
     }
   }
+
+
 
   // 펼치기 버튼 클릭 시 단계 변경
   toggle.addEventListener('click', function () {
