@@ -12,7 +12,8 @@ export function createMissileSystem({
   raid,
   recordPvpKill,
   presence,
-  shieldSystem
+  shieldSystem,
+  dolphins
 }) {
 
   // ========================================
@@ -386,6 +387,12 @@ export function createMissileSystem({
   // ========================================
 
   function targetFor(p, id) {
+    // 돌고래는 서버의 레이드 상태를 기준으로 추적한다.
+    if (typeof id === 'string' && /^dolphin-[1-3]$/.test(id)) {
+      const target = dolphins?.getTarget(id);
+      return target ? {...target, player: null} : null;
+    }
+
     if (id === 'boss') {
       const boss = raid.snapshot();
 
@@ -528,10 +535,8 @@ export function createMissileSystem({
 
       const target = targetFor(p, targetId);
 
-      if (
-        !target?.player ||
-        !validAim(p, target)
-      ) {
+      // 보스·돌고래에는 사용자 대상 조준 경고를 보내지 않는다.
+      if (!target || !validAim(p, target)) {
         stopAimWarning(p);
         return true;
       }
@@ -544,12 +549,14 @@ export function createMissileSystem({
         p.missileWarningTargetId = targetId;
       }
 
-      sendAimWarning(
-        target.player,
-        p.id,
-        true,
-        Date.now() - p.missileAimAt >= LOCK_MS
-      );
+      if (target.player) {
+        sendAimWarning(
+          target.player,
+          p.id,
+          true,
+          Date.now() - p.missileAimAt >= LOCK_MS
+        );
+      }
 
       return true;
     }
@@ -748,6 +755,10 @@ export function createMissileSystem({
       // 일반 사용자: 직격 40 / 근접 25 / 외곽 10
       // 고래 보스: 유효 공격 범위 내 명중 시 120 고정
       function damageAt(distance) {
+        // 돌고래는 명중 시 120 피해, 주변 이용자에게는 기존 피해 규칙 유지.
+        if (/^dolphin-[1-3]$/.test(missile.targetId)) {
+          return distance <= SPLASH_RADIUS ? 120 : 0;
+        }
         const isBoss = missile.targetId === 'boss';
         const surfaceDistance = Math.max(
           0,
@@ -865,8 +876,14 @@ export function createMissileSystem({
           return;
         }
 
+        // 돌고래 대상 미사일의 피해는 서버에서만 확정한다.
+        if (/^dolphin-[1-3]$/.test(missile.targetId)) {
+          dolphins?.hit(missile.targetId, damage);
+          return;
+        }
+
         // 이용자 피해 처리
-        const victim = liveTarget.player;
+        const victim = liveTarget?.player;
 
         if (
           !victim ||
@@ -1023,10 +1040,12 @@ export function createMissileSystem({
         );
 
         const directRadius =
-          BODY_RADIUS +
-          (missile.targetId === 'boss'
-            ? BOSS_RADIUS
-            : 0);
+          /^dolphin-[1-3]$/.test(missile.targetId)
+            ? 0.78
+            : BODY_RADIUS +
+              (missile.targetId === 'boss'
+                ? BOSS_RADIUS
+                : 0);
 
         broadcast({
           type: 'missile_position',
