@@ -4,6 +4,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.m
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
 import {clone as cloneSkinnedModel} from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/utils/SkeletonUtils.js';
 import {createBossClient} from './boss-client.js?v=20261130-preload-v1';
+import {createDolphinClient} from './dolphin-client.js?v=20261203-phase2-v1';
 const $ = id => document.getElementById(id);
 
 const animals = [
@@ -3929,6 +3930,20 @@ const raidClient=createBossClient({
   )
 });
 
+// 고래 보스 2페이즈: 서버 동기화 돌고래 부하 3마리 렌더링
+const dolphinClient = createDolphinClient({
+  THREE,
+  scene,
+  sceneEl,
+  removeShot: shotId => {
+    const index = magicProjectiles.findIndex(s => s.id === shotId);
+    if (index >= 0) {
+      disposeMagicProjectile(magicProjectiles[index]);
+      magicProjectiles.splice(index, 1);
+    }
+  }
+});
+
 // 고래 실드: 별도 모듈, 기존 공격 판정 및 캐릭터 공격 수정 없음.
 const shieldClient=createShieldClient({
   THREE,scene,sceneEl,
@@ -4844,6 +4859,7 @@ function animate(now){
   for(const a of others.values())animateNpcModel(a,now);
   updateNpcUi();
   raidClient.update(now,dt);
+  dolphinClient.update(now,dt,camera,renderer);
   shieldClient.update(now);
   // 실제 렌더링 직전에 검술 자세를 적용한다. 별도 RAF 루프와의 경쟁 제거.
   for(const avatar of [myAvatar,...others.values()])updateIchigoSwordSwing(avatar,now);
@@ -5079,6 +5095,7 @@ if (m.type === 'pvp_profile') {
   return;
 }
     if(raidClient.onMessage(m))return;
+    if(dolphinClient.onMessage(m))return;
 
     if(m.type==='position_correct'&&myAvatar){
       myAvatar.position.set(
