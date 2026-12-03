@@ -4387,8 +4387,7 @@ let dragging=false;
 let lastPointerX=0;
 let jumpVelocity=0;
 let onGround=true;
-// 점프 중에는 직전 공격 방향을 유지한다. 조이스틱 순간 입력 변화로 회전하지 않도록 보호.
-let airborneFacing=null;
+// 점프 중에도 현재 방향키/조이스틱 입력을 즉시 반영한다.
 
 const GRAVITY=19;
 const JUMP_SPEED=8;
@@ -4524,10 +4523,7 @@ window.addEventListener('keydown',e=>{
     !myAvatar.userData.seated&&
     onGround
   ){
-    // 점프 직전 방향을 고정하여 대각선 공격 방향이 좌측으로 튀지 않게 한다.
-    airborneFacing=Number.isFinite(myAvatar.userData.targetDirection)
-      ? myAvatar.userData.targetDirection
-      : myAvatar.rotation.y;
+    // 점프 시작 시 방향을 잠그지 않는다. 공중에서도 방향 전환이 가능하다.
     jumpVelocity=JUMP_SPEED;
     onGround=false;
 
@@ -4931,10 +4927,8 @@ function animate(now){
         Math.min(18,myAvatar.position.z+dz*5*dt)
       );
 
-      // 공중에서 조이스틱 접촉값이 잠시 바뀌더라도 공격 방향은 유지.
-      if(onGround){
-        myAvatar.userData.targetDirection=Math.atan2(dx,dz);
-      }
+      // 지상/공중 공통: 새 방향 입력을 매 프레임 즉시 적용한다.
+      myAvatar.userData.targetDirection=Math.atan2(dx,dz);
       walkTime+=dt*12;
 
       myAvatar.userData.bodyGroup.position.y=
@@ -4945,9 +4939,7 @@ function animate(now){
       // 이동을 멈춘 순간 마지막 이동 방향을 확정한다.
       // 기존 회전 보간(turn)이 키를 놓은 뒤에도 계속 돌아가는 현상을 방지.
       if(Number.isFinite(myAvatar.userData.targetDirection)){
-        myAvatar.rotation.y=onGround
-          ? myAvatar.userData.targetDirection
-          : (airborneFacing ?? myAvatar.userData.targetDirection);
+        myAvatar.rotation.y=myAvatar.userData.targetDirection;
       }
       myAvatar.userData.bodyGroup.position.y*=.8;
     }
@@ -4960,7 +4952,6 @@ function animate(now){
         myAvatar.position.y=0;
         jumpVelocity=0;
         onGround=true;
-        airborneFacing=null;
       }
 
       sendMove();
@@ -4992,11 +4983,11 @@ function animate(now){
   }
 
   if(myAvatar){
-    myAvatar.rotation.y=turn(
-      myAvatar.rotation.y,
-      myAvatar.userData.targetDirection,
-      dt*8
-    );
+    // 점프 중에는 회전 보간 없이 새 방향으로 즉시 전환한다.
+    // 지상에서는 기존의 부드러운 회전 속도를 유지한다.
+    myAvatar.rotation.y=onGround
+      ? turn(myAvatar.rotation.y,myAvatar.userData.targetDirection,dt*8)
+      : myAvatar.userData.targetDirection;
   }
 
   for(const a of others.values()){
