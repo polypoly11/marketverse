@@ -18,6 +18,29 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
   const unitVector = new THREE.Vector3(0,1,0);
   const scratch = new THREE.Vector3();
   const projected = new THREE.Vector3();
+  // 모바일에서도 현재 HP / 최대 HP를 항상 표시하되 작은 크기를 유지한다.
+  const mobileHpMedia = window.matchMedia('(max-width: 980px), (pointer: coarse)');
+  const isMobileHp = () => mobileHpMedia.matches;
+  const hpMax = 500;
+
+  function refreshHp(u) {
+    const mobile = isMobileHp();
+    const ratio = Math.max(0, Math.min(1, u.value / hpMax));
+    const fill = u.hp.querySelector('.dolphin-hp-fill');
+    const count = u.hp.querySelector('.dolphin-hp-count');
+    u.hp.style.width = mobile ? '94px' : '116px';
+    u.hp.style.padding = mobile ? '3px 5px' : '5px 7px';
+    u.hp.style.borderRadius = mobile ? '7px' : '8px';
+    u.hp.style.background = mobile ? 'rgba(8,22,34,.80)' : 'rgba(7,24,40,.86)';
+    u.hp.style.borderColor = mobile ? 'rgba(157,206,220,.45)' : 'rgba(89,204,233,.65)';
+    u.hp.style.boxShadow = mobile ? 'none' : '0 1px 6px rgba(0,0,0,.24)';
+    count.textContent = `${Math.round(u.value)} / ${hpMax}`;
+    count.style.display = 'inline';
+    count.style.fontSize = mobile ? '10px' : '10px';
+    fill.style.width = `${ratio * 100}%`;
+    fill.style.background = ratio > .5 ? '#68d8c9' : ratio > .25 ? '#e6bc67' : '#e47d82';
+    u.hp.querySelector('.dolphin-hp-track').style.height = mobile ? '4px' : '5px';
+  }
 
   function orb(parent, material, x, y, z, sx, sy, sz) {
     const mesh = new THREE.Mesh(sphere, material);
@@ -82,7 +105,8 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
     chargeRing.visible=false;
     mouth.add(chargeRing);
     const hp=document.createElement('div');
-    hp.style.cssText='position:absolute;z-index:35;transform:translate(-50%,-100%);pointer-events:none;color:#f3fbff;background:rgba(7,24,40,.86);border:1px solid #59cce9;border-radius:6px;padding:3px 6px;font:700 11px Arial,sans-serif;white-space:nowrap;display:none;box-shadow:0 0 8px rgba(20,180,220,.18)';
+    hp.style.cssText='position:absolute;z-index:35;transform:translate(-50%,-100%);pointer-events:none;color:#e8f6fa;border:1px solid rgba(89,204,233,.65);box-sizing:border-box;display:none;font:600 10px Arial,sans-serif;white-space:nowrap;text-align:center;';
+    hp.innerHTML = '<div style="display:flex;justify-content:center;align-items:center;gap:4px;margin-bottom:3px;line-height:1"><span class="dolphin-hp-count"></span></div><div class="dolphin-hp-track" style="width:100%;background:rgba(170,205,214,.22);height:5px;border-radius:5px;overflow:hidden"><div class="dolphin-hp-fill" style="height:100%;width:100%;border-radius:5px;transition:width .12s linear"></div></div>';
     sceneEl.appendChild(hp);
     scene.add(root);
     const obj={id,index,accent,root,body,tail,aura,mouth,charge,chargeRing,hp,hitFlash,
@@ -114,7 +138,7 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
       u.z=Number(data.z)||0;
       u.value=Math.max(0,Number(data.hp)||0);
       if(!u.initialized){u.root.position.set(u.x,1.25,u.z);u.initialized=true;}
-      u.hp.textContent=`🐬 ${u.index+1}  HP ${u.value} / 500`;
+      refreshHp(u);
     }
     for(const id of [...units.keys()])if(!present.has(id))dispose(id);
   }
@@ -278,7 +302,7 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
           const newHp=Math.max(0,Number(m.hp)||0);
           const damage=Math.max(0,u.value-newHp);
           u.value=newHp;
-          u.hp.textContent=`🐬 ${u.index+1}  HP ${newHp} / 500`;
+          refreshHp(u);
           if(damage>0){
             u.hitStarted=performance.now();
             u.hitUntil=u.hitStarted+(damage>=100?210:160);
@@ -330,16 +354,42 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
         // Server resolves hit at 800ms; small grace prevents visual flicker.
         if(now-w.started>w.duration+350)clearWarning(u);
       }
-      if(camera&&renderer){
-        projected.copy(u.root.position);projected.y+=.85;projected.project(camera);
-        const rect=renderer.domElement.getBoundingClientRect();
-        const sceneRect=sceneEl.getBoundingClientRect();
-        const visible=projected.z>=-1&&projected.z<=1;
-        u.hp.style.display=visible?'block':'none';
-        if(visible){
-          u.hp.style.left=`${(projected.x+1)*.5*rect.width+rect.left-sceneRect.left}px`;
-          u.hp.style.top=`${(1-projected.y)*.5*rect.height+rect.top-sceneRect.top}px`;
-        }
+      // 체력바 위치 계산은 아래에서 일괄 처리한다.
+    }
+    if(camera&&renderer){
+      const mobile=isMobileHp();
+      const rect=renderer.domElement.getBoundingClientRect();
+      const sceneRect=sceneEl.getBoundingClientRect();
+      const labels=[];
+      for(const u of units.values()){
+        refreshHp(u);
+        projected.copy(u.root.position);
+        projected.y+=mobile ? .65 : .87;
+        projected.project(camera);
+        const sx=(projected.x+1)*.5*rect.width+rect.left-sceneRect.left;
+        const sy=(1-projected.y)*.5*rect.height+rect.top-sceneRect.top;
+        const visible=projected.z>=-1 && projected.z<=1 &&
+          sx>8 && sx<sceneRect.width-8 && sy>10 && sy<sceneRect.height-10;
+        u.hp.style.display='none';
+        if(visible)labels.push({u,x:sx,y:sy,
+          distance:camera.position.distanceToSquared(u.root.position)});
+      }
+      // 가까이 있는 돌고래를 우선 표시. 모바일에서 체력바 겹침 방지.
+      labels.sort((a,b)=>a.distance-b.distance);
+      const occupied=[];
+      for(const item of labels){
+        const width=mobile?94:116;
+        const height=mobile?26:31;
+        const left=item.x-width/2;
+        const top=item.y-height;
+        if(mobile && occupied.some(b=>
+          left<b.left+b.width+5 && left+width+5>b.left &&
+          top<b.top+b.height+5 && top+height+5>b.top
+        ))continue;
+        item.u.hp.style.display='block';
+        item.u.hp.style.left=`${item.x}px`;
+        item.u.hp.style.top=`${item.y}px`;
+        occupied.push({left,top,width,height});
       }
     }
     for(let i=projectiles.length-1;i>=0;i--){
