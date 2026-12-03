@@ -2501,19 +2501,131 @@ document.head.appendChild(npcMobileStyle);
 npcModePanel.appendChild(npcModeButton);
 
 // 관리자 노출 설정이 켜져 있을 때만 표시되는 잔여 쿠폰 알림바
-const jmcGiftStockBar=document.createElement('div');
+const jmcGiftStockBar=document.createElement('button');
+jmcGiftStockBar.type='button';
 jmcGiftStockBar.id='jmc-gift-stock-bar';
+jmcGiftStockBar.setAttribute('aria-haspopup','dialog');
+jmcGiftStockBar.setAttribute('aria-controls','jmc-gift-guide-dialog');
+jmcGiftStockBar.setAttribute('aria-label','채굴가능 기프티콘 참여 방법 보기');
 jmcGiftStockBar.style.cssText=`
-  display:none;pointer-events:none;max-width:190px;
+  display:none;pointer-events:auto;max-width:190px;
   padding:7px 11px;border-radius:10px;
-  border:1px solid rgba(239,201,123,.7);
+  border:1.5px solid #d7a954;
   background:rgba(29,33,39,.95);color:#ffe6ae;
-  box-shadow:0 4px 14px rgba(0,0,0,.35);
+  box-shadow:0 0 5px rgba(241,196,98,.24);
   font:700 12px/1.4 Arial,sans-serif;text-align:center;
-  white-space:nowrap;
+  white-space:nowrap;cursor:pointer;touch-action:manipulation;
+  animation:jmcGiftBorderGlow 2.1s ease-in-out infinite;
 `;
 npcModePanel.appendChild(jmcGiftStockBar);
 sceneEl.appendChild(npcModePanel);
+
+// 기프티콘 버튼의 배경은 유지하고 테두리와 외곽 광원만 강조한다.
+const jmcGiftGuideStyles=document.createElement('style');
+jmcGiftGuideStyles.textContent=`
+  @keyframes jmcGiftBorderGlow {
+    0%,100% {
+      border-color:#b58b49;
+      box-shadow:0 0 3px rgba(251,209,112,.22);
+    }
+    50% {
+      border-color:#ffe6a4;
+      box-shadow:0 0 9px rgba(255,217,124,.8),
+                 0 0 16px rgba(255,217,124,.24);
+    }
+  }
+  #jmc-gift-stock-bar:focus-visible {
+    outline:2px solid #ffe6a4;
+    outline-offset:3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #jmc-gift-stock-bar { animation:none !important; }
+  }
+`;
+document.head.appendChild(jmcGiftGuideStyles);
+
+const jmcGiftGuideOverlay=document.createElement('div');
+jmcGiftGuideOverlay.id='jmc-gift-guide-overlay';
+jmcGiftGuideOverlay.style.cssText=`
+  position:fixed;inset:0;z-index:100000;display:none;
+  align-items:center;justify-content:center;
+  padding:16px;box-sizing:border-box;
+  background:rgba(0,0,0,.7);
+`;
+jmcGiftGuideOverlay.innerHTML=`
+  <div id="jmc-gift-guide-dialog" role="dialog" aria-modal="true"
+       aria-labelledby="jmc-gift-guide-title"
+       style="position:relative;box-sizing:border-box;width:100%;max-width:350px;
+              max-height:calc(100dvh - 32px);overflow-y:auto;
+              padding:23px 20px;border:1px solid #d4af6a;border-radius:15px;
+              background:#192431;color:#f5f5f5;
+              box-shadow:0 15px 45px rgba(0,0,0,.5);
+              font:13px/1.8 Arial,sans-serif;">
+    <button id="jmc-gift-guide-close" type="button" aria-label="닫기"
+      style="position:absolute;top:8px;right:11px;min-width:32px;min-height:32px;
+             background:none;border:0;color:#dce5eb;font-size:24px;cursor:pointer;">×</button>
+    <h3 id="jmc-gift-guide-title"
+      style="margin:0 22px 16px 0;color:#ffe0a0;font-size:17px;text-align:center;">
+      🎁 기프티콘 받는 방법
+    </h3>
+    <p style="margin:0 0 5px;font-size:15px;font-weight:700;color:#fff;">
+      고래를 잡고 기프티콘을 받아보세요!
+    </p>
+    <p style="margin:0 0 16px;color:#b8c8d6;font-size:12px;">
+      어렵지 않아요. 아래 순서대로 참여해 보세요.
+    </p>
+    <div style="display:grid;gap:10px;word-break:keep-all;">
+      <div>① 고래 보스를 공격해 처치해요.</div>
+      <div>② 떨어진 '고래의 결정'을 주워요.</div>
+      <div>③ 결정 5개를 모아 선물상자로 조합해요.</div>
+      <div>④ 선물상자를 열고 기프티콘을 확인해요!</div>
+    </div>
+    <p style="margin:17px 0 0;padding-top:12px;
+              border-top:1px solid rgba(255,255,255,.13);
+              color:#aab8c5;font-size:11px;text-align:center;">
+      기프티콘은 남은 재고와 이벤트 운영 조건에 따라 지급돼요.
+    </p>
+    <button id="jmc-gift-guide-confirm" type="button"
+      style="display:block;width:100%;margin-top:17px;padding:11px 12px;
+             border:0;border-radius:9px;background:#e6be75;color:#182432;
+             font:700 13px Arial,sans-serif;cursor:pointer;touch-action:manipulation;">
+      알겠어요!
+    </button>
+  </div>
+`;
+document.body.appendChild(jmcGiftGuideOverlay);
+const jmcGiftGuideClose=jmcGiftGuideOverlay.querySelector('#jmc-gift-guide-close');
+let jmcGiftGuidePreviousFocus=null;
+
+function closeJmcGiftGuide(){
+  if(jmcGiftGuideOverlay.style.display==='none')return;
+  jmcGiftGuideOverlay.style.display='none';
+  jmcGiftGuidePreviousFocus?.focus?.();
+  jmcGiftGuidePreviousFocus=null;
+}
+jmcGiftStockBar.addEventListener('click',event=>{
+  event.stopPropagation();
+  jmcGiftGuidePreviousFocus=document.activeElement;
+  jmcGiftGuideOverlay.style.display='flex';
+  jmcGiftGuideClose.focus();
+});
+jmcGiftGuideClose.addEventListener('click',closeJmcGiftGuide);
+jmcGiftGuideOverlay.querySelector('#jmc-gift-guide-confirm')
+  .addEventListener('click',closeJmcGiftGuide);
+jmcGiftGuideOverlay.addEventListener('click',event=>{
+  if(event.target===jmcGiftGuideOverlay)closeJmcGiftGuide();
+});
+document.addEventListener('keydown',event=>{
+  if(jmcGiftGuideOverlay.style.display!=='flex')return;
+  if(event.key==='Escape'){
+    event.preventDefault();
+    closeJmcGiftGuide();
+  }else if(event.key==='Tab'){
+    // 안내창이 열려 있을 때 키보드 초점이 게임 조작으로 빠지지 않도록 한다.
+    event.preventDefault();
+    jmcGiftGuideClose.focus();
+  }
+});
 
 let jmcGiftStockVisible=false;
 async function refreshJmcGiftStockBar(){
