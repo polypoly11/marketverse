@@ -55,7 +55,7 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
     const body = new THREE.Group();
     root.add(body);
     // 피격 순간에만 표시하는 밝은 몸통 플래시. 고래/다른 돌고래 재질은 변경하지 않는다.
-    const hitFlash = orb(body, glowMaterial(0xe8ffff, .78), 0, 0, 0, .82, .37, .37);
+    const hitFlash = orb(body, glowMaterial(0xe8ffff, .22), 0, 0, 0, .82, .37, .37);
     hitFlash.visible = false;
     orb(body,bodyMat,0,0,0,.78,.34,.34);
     orb(body,bodyMat,.67,-.06,0,.42,.17,.21);
@@ -194,25 +194,25 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
     position.y += .08;
     const root = new THREE.Group();
     root.position.copy(position);
-    const ring1 = ring(killed ? 0xffffff : u.accent, .24, .95);
-    const ring2 = ring(0xe9ffff, .14, .85);
+    const ring1 = ring(killed ? 0xd9f6ff : u.accent, .19, .38);
+    const ring2 = ring(0xe9ffff, .11, .25);
     ring1.rotation.y = Math.PI / 6;
     ring2.rotation.x = Math.PI / 2.5;
     root.add(ring1, ring2);
-    const flash = orb(root, glowMaterial(0xffffff, .95), 0, 0, 0, .2, .2, .2);
+    const flash = orb(root, glowMaterial(0xe9ffff, .42), 0, 0, 0, .12, .12, .12);
     const sparks = [];
-    const count = killed ? 16 : damage >= 100 ? 13 : 7;
+    const count = killed ? 6 : damage >= 100 ? 4 : 2;
     for (let i=0; i<count; i++) {
       const angle = i * Math.PI * 2 / count + Math.random() * .3;
       const vx = Math.cos(angle), vz = Math.sin(angle);
-      const particle = orb(root, glowMaterial(i%3 ? u.accent : 0xffffff, .95),
-        0, 0, 0, .055, .055, .055);
-      sparks.push({mesh:particle, vx:vx*(killed?4.8:3.2),
-        vy:.55+Math.random()*1.9, vz:vz*(killed?4.8:3.2)});
+      const particle = orb(root, glowMaterial(i%3 ? u.accent : 0xffffff, .45),
+        0, 0, 0, .025, .025, .025);
+      sparks.push({mesh:particle, vx:vx*(killed?2.2:1.3),
+        vy:.25+Math.random()*.7, vz:vz*(killed?2.2:1.3)});
     }
     scene.add(root);
     hitImpacts.push({root,ring1,ring2,flash,sparks,born:performance.now(),
-      duration:killed?570:360});
+      duration:killed?390:240});
     while(hitImpacts.length>28)clearHitImpact(hitImpacts.shift());
   }
   function clearHitImpact(impact) {
@@ -221,14 +221,14 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
   }
   function showDamageNumber(u, damage, killed) {
     const label=document.createElement('div');
-    label.textContent=killed ? `-${damage}  KO!` : `-${damage}`;
+    label.textContent=`-${damage}`;
     label.style.cssText=`position:absolute;z-index:50;pointer-events:none;white-space:nowrap;`+
-      `font:900 ${damage>=100?21:16}px Arial,sans-serif;color:${damage>=100?'#ffed94':'#e5ffff'};`+
-      `text-shadow:0 1px 3px #05263b,0 0 11px ${damage>=100?'#ffb544':'#4bdfff'};`+
+      `font:600 12px Arial,sans-serif;color:#c4dce5;`+
+      `text-shadow:0 1px 2px #05263b;`+
       `transform:translate(-50%,-100%);will-change:transform,opacity`;
     sceneEl.appendChild(label);
     damageNumbers.push({label,position:u.root.position.clone(),born:performance.now(),
-      duration:850,offset:(Math.random()-.5)*.5});
+      duration:580,offset:(Math.random()-.5)*.2});
     while(damageNumbers.length>24)damageNumbers.shift().label.remove();
   }
   function playHitSound(damage) {
@@ -243,13 +243,13 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
       const osc=audioContext.createOscillator();
       const gain=audioContext.createGain();
       osc.type='triangle';
-      osc.frequency.setValueAtTime(damage>=100?175:250,start);
-      osc.frequency.exponentialRampToValueAtTime(70,start+.085);
+      osc.frequency.setValueAtTime(damage>=100?230:310,start);
+      osc.frequency.exponentialRampToValueAtTime(190,start+.065);
       gain.gain.setValueAtTime(.0001,start);
-      gain.gain.exponentialRampToValueAtTime(damage>=100?.065:.027,start+.008);
-      gain.gain.exponentialRampToValueAtTime(.0001,start+.11);
+      gain.gain.exponentialRampToValueAtTime(damage>=100?.021:.012,start+.008);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+.08);
       osc.connect(gain);gain.connect(audioContext.destination);
-      osc.start(start);osc.stop(start+.115);
+      osc.start(start);osc.stop(start+.085);
       osc.onended=()=>{osc.disconnect();gain.disconnect();};
     }catch{}
   }
@@ -265,15 +265,10 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
   }
   window.addEventListener('pointerdown',resumeHitAudio,{passive:true});
   window.addEventListener('keydown',resumeHitAudio);
-  const notice=document.createElement('div');
-  notice.style.cssText='position:absolute;z-index:65;left:50%;top:125px;transform:translateX(-50%);background:rgba(8,33,54,.93);border:1px solid #61d8ef;border-radius:8px;padding:8px 12px;color:#d8faff;font:bold 12px Arial,sans-serif;pointer-events:none;display:none';
-  sceneEl.appendChild(notice);
-  let noticeUntil=0;
-  function alert(t){notice.textContent=t;notice.style.display='block';noticeUntil=performance.now()+1800;}
   function onMessage(m){
     switch(m.type){
       case 'dolphin_state':applyState(m);return true;
-      case 'dolphin_spawn':alert('🐬 돌고래 부하 3마리 등장! 포위 공격을 피하세요!');return true;
+      case 'dolphin_spawn':return true;
       case 'dolphin_warning':beginWarning(m);return true;
       case 'dolphin_attack':makeProjectile(m);return true;
       case 'dolphin_hit':{
@@ -286,7 +281,7 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
           u.hp.textContent=`🐬 ${u.index+1}  HP ${newHp} / 500`;
           if(damage>0){
             u.hitStarted=performance.now();
-            u.hitUntil=u.hitStarted+(damage>=100?340:230);
+            u.hitUntil=u.hitStarted+(damage>=100?210:160);
             u.hitSide*=-1;
             u.hitFlash.visible=true;
             spawnHitImpact(u,damage,newHp===0);
@@ -297,7 +292,7 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
         }
         return true;
       }
-      case 'dolphin_damage':alert(`💥 돌고래 에너지탄 적중! HP -${m.damage}`);return true;
+      case 'dolphin_damage':return true;
       default:return false;
     }
   }
@@ -310,13 +305,13 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
       u.tail.rotation.y=Math.sin(now*.009+u.index*2)*.28;
       const hitActive=now<u.hitUntil;
       const hitProgress=hitActive ? (now-u.hitStarted)/(u.hitUntil-u.hitStarted) : 1;
-      const shake=hitActive ? Math.sin(hitProgress*Math.PI*5)*(1-hitProgress) : 0;
-      u.body.rotation.z=Math.sin(now*.0023+u.index*2)*.055+shake*.24*u.hitSide;
-      u.body.rotation.y=shake*.32;
-      u.body.position.x=shake*.16;
-      u.body.scale.setScalar(hitActive ? 1+.17*(1-hitProgress) : 1);
+      const shake=hitActive ? Math.sin(hitProgress*Math.PI)*(1-hitProgress) : 0;
+      u.body.rotation.z=Math.sin(now*.0023+u.index*2)*.055+shake*.09*u.hitSide;
+      u.body.rotation.y=shake*.10;
+      u.body.position.x=shake*.05;
+      u.body.scale.setScalar(hitActive ? 1+.045*(1-hitProgress) : 1);
       u.hitFlash.visible=hitActive;
-      if(hitActive)u.hitFlash.material.opacity=.72*(1-hitProgress);
+      if(hitActive)u.hitFlash.material.opacity=.22*(1-hitProgress);
       u.aura.material.opacity=.20+Math.sin(now*.003+u.index*2)*.09;
       if(u.warning){
         const w=u.warning;
@@ -387,16 +382,16 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
       const hit=hitImpacts[i];
       const t=(now-hit.born)/hit.duration;
       if(t>=1){clearHitImpact(hit);hitImpacts.splice(i,1);continue;}
-      hit.ring1.scale.setScalar(.22+t*1.55);
-      hit.ring2.scale.setScalar(.14+t*1.05);
-      hit.ring1.material.opacity=.9*(1-t);
-      hit.ring2.material.opacity=.8*(1-t);
-      hit.flash.scale.setScalar(1+t*2.4);
-      hit.flash.material.opacity=.9*Math.pow(1-t,2);
+      hit.ring1.scale.setScalar(.18+t*.64);
+      hit.ring2.scale.setScalar(.12+t*.42);
+      hit.ring1.material.opacity=.38*(1-t);
+      hit.ring2.material.opacity=.22*(1-t);
+      hit.flash.scale.setScalar(1+t*.85);
+      hit.flash.material.opacity=.28*Math.pow(1-t,2);
       for(const spark of hit.sparks){
-        spark.mesh.position.set(spark.vx*t*.38,
-          spark.vy*t*.38-1.8*t*t*.18,spark.vz*t*.38);
-        spark.mesh.material.opacity=Math.pow(1-t,1.4);
+        spark.mesh.position.set(spark.vx*t*.22,
+          spark.vy*t*.22-.5*t*t*.1,spark.vz*t*.22);
+        spark.mesh.material.opacity=.4*Math.pow(1-t,1.4);
       }
     }
     if(camera&&renderer&&damageNumbers.length){
@@ -408,18 +403,17 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
         if(t>=1){item.label.remove();damageNumbers.splice(i,1);continue;}
         projected.copy(item.position);
         projected.x+=item.offset*t;
-        projected.y+=.85+t*1.25;
+        projected.y+=.85+t*.45;
         projected.project(camera);
         const visible=projected.z>=-1&&projected.z<=1;
         item.label.style.display=visible?'block':'none';
         if(!visible)continue;
         item.label.style.left=`${(projected.x+1)*.5*rect.width+rect.left-sceneRect.left}px`;
         item.label.style.top=`${(1-projected.y)*.5*rect.height+rect.top-sceneRect.top}px`;
-        item.label.style.opacity=String(Math.min(1,(1-t)*2.4));
-        item.label.style.transform=`translate(-50%,-100%) scale(${1+.2*(1-t)})`;
+        item.label.style.opacity=String(Math.min(.72,(1-t)*1.6));
+        item.label.style.transform=`translate(-50%,-100%) scale(1)`;
       }
     }
-    if(now>=noticeUntil)notice.style.display='none';
   }
   return {onMessage,update};
 }
