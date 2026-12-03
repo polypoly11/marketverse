@@ -30,6 +30,8 @@ export function installMissileClient({
   let aiming = false;
   let locked = null;
   let bossActive = false;
+  // 서버가 방송하는 살아 있는 돌고래 부하의 최신 위치
+  let dolphinTargets = [];
   let impactFlashUntil = 0;
 
   // ========================================
@@ -70,7 +72,7 @@ export function installMissileClient({
   indicator.title =
     '🚀 유도 미사일 사용법\n' +
     'S키 또는 모바일 🚀 버튼을 0.7초 이상 누른 뒤 떼면 발사\n' +
-    '다른 이용자와 고래 보스 공격 가능\n' +
+    '다른 이용자·고래 보스·돌고래 부하 공격 가능\n' +
     '직격 40 / 근접 25 / 외곽 10 / 회피 0 피해\n' +
        '접속 중 3분마다 1개 충전';
 
@@ -335,7 +337,7 @@ export function installMissileClient({
     indicator.title =
       '🚀 유도 미사일 사용법\n' +
       'S키 또는 모바일 🚀 버튼을 0.7초 이상 누른 뒤 떼면 발사\n' +
-      '다른 이용자와 고래 보스 공격 가능\n' +
+      '다른 이용자·고래 보스·돌고래 부하 공격 가능\n' +
       '직격 40 / 근접 25 / 외곽 10 / 회피 0 피해\n' +
       '접속 중 3분마다 1개 충전';
 
@@ -519,6 +521,9 @@ function positionInventory() {
 
     if (target.id === 'boss') {
       projected.set(0, 2.2, -13);
+    } else if (/^dolphin-[1-3]$/.test(target.id)) {
+      // 돌고래의 월드 좌표를 바로 투영해 조준 표식을 표시한다.
+      projected.set(target.x, 1.85, target.z);
     } else {
       const avatar = getOthers().get(target.id);
 
@@ -643,6 +648,9 @@ function positionInventory() {
         x: 0,
         z: -13
       });
+
+      // 기존 이용자/고래와 동일한 사거리·시야각 판정에 포함한다.
+      entries.push(...dolphinTargets);
     }
 
     let best = null;
@@ -1880,6 +1888,24 @@ function positionInventory() {
   function onMessage(m) {
     if (m.type === 'raid_state') {
       bossActive = m.state === 'active';
+      if (!bossActive) dolphinTargets = [];
+      return false;
+    }
+
+    if (m.type === 'dolphin_state') {
+      // 동일한 메시지는 dolphin-client.js도 처리해야 한다.
+      dolphinTargets = Array.isArray(m.units)
+        ? m.units.filter(u =>
+            /^dolphin-[1-3]$/.test(u?.id) &&
+            Number(u.hp) > 0 &&
+            Number.isFinite(Number(u.x)) &&
+            Number.isFinite(Number(u.z))
+          ).map(u => ({
+            id: u.id,
+            x: Number(u.x),
+            z: Number(u.z)
+          }))
+        : [];
       return false;
     }
 
