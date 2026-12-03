@@ -4544,6 +4544,80 @@ window.addEventListener('keyup',e=>{
   keys.delete(e.key.toLowerCase());
 });
 
+// 모바일 A 공격 버튼의 길게 누르기·상하 드래그를 브라우저 줌/스크롤과 분리한다.
+// 조이스틱 및 3D 캔버스의 별도 터치 조작은 그대로 유지한다.
+(function installMobileAttackGestureGuard(){
+  const attackButton=document.querySelector('#mobile-actions [data-action="magic"]');
+  if(!attackButton)return;
+
+  const isTouchLayout=()=>window.matchMedia('(max-width:980px), (pointer:coarse)').matches;
+  const attackTouches=new Set();
+  const attackPointers=new Set();
+
+  const style=document.createElement('style');
+  style.textContent=`
+    @media (max-width:980px), (pointer:coarse) {
+      #scene #mobile-actions [data-action="magic"],
+      #scene #mobile-actions [data-action="magic"] * {
+        touch-action:none !important;
+        -ms-touch-action:none !important;
+        overscroll-behavior:none !important;
+        user-select:none !important;
+        -webkit-user-select:none !important;
+        -webkit-touch-callout:none !important;
+        -webkit-tap-highlight-color:transparent !important;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+
+  // pointer 이벤트로 키 입력을 전달하는 기존 index.html 로직은 유지한다.
+  attackButton.addEventListener('pointerdown',event=>{
+    if(!isTouchLayout()||event.pointerType!=='touch')return;
+    attackPointers.add(event.pointerId);
+  },{capture:true});
+  const endPointer=event=>attackPointers.delete(event.pointerId);
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    attackButton.addEventListener(type,endPointer,{capture:true});
+  }
+
+  // touchstart 단계부터 기본 동작을 취소해야 일부 모바일 브라우저에서
+  // 꾹 누른 상태로 위/아래로 움직일 때 주소창·페이지 크기가 변하지 않는다.
+  attackButton.addEventListener('touchstart',event=>{
+    if(!isTouchLayout())return;
+    for(const touch of event.changedTouches)attackTouches.add(touch.identifier);
+    if(event.cancelable)event.preventDefault();
+  },{capture:true,passive:false});
+
+  document.addEventListener('touchmove',event=>{
+    if(!attackTouches.size||!isTouchLayout())return;
+    if([...event.touches].some(touch=>attackTouches.has(touch.identifier)) && event.cancelable){
+      event.preventDefault();
+    }
+  },{capture:true,passive:false});
+
+  const endTouches=event=>{
+    for(const touch of event.changedTouches)attackTouches.delete(touch.identifier);
+  };
+  for(const type of ['touchend','touchcancel']){
+    document.addEventListener(type,endTouches,{capture:true,passive:true});
+  }
+
+  // iOS Safari의 독자적 확대 제스처도 공격 버튼 조작 중에만 취소한다.
+  const cancelGameGesture=event=>{
+    if(isTouchLayout()&&(attackTouches.size||attackPointers.size)&&event.cancelable){
+      event.preventDefault();
+    }
+  };
+  for(const type of ['gesturestart','gesturechange']){
+    document.addEventListener(type,cancelGameGesture,{capture:true,passive:false});
+  }
+  window.addEventListener('blur',()=>{
+    attackTouches.clear();
+    attackPointers.clear();
+  });
+})();
+
 const controls=$('mobile-controls');
 
 const mobileJoystick={
