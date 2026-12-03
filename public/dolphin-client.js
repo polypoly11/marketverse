@@ -4,6 +4,9 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
   const units = new Map();
   const projectiles = [];
   const bursts = [];
+  const hitImpacts = [];
+  const damageNumbers = [];
+  let audioContext = null;
   const sphere = new THREE.SphereGeometry(1, 16, 10);
   const ringGeometry = new THREE.TorusGeometry(1, .065, 6, 32);
   const colors = [0x40ddf7, 0x8ea7ff, 0x5cf5d0];
@@ -51,6 +54,9 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
     const root = new THREE.Group();
     const body = new THREE.Group();
     root.add(body);
+    // 피격 순간에만 표시하는 밝은 몸통 플래시. 고래/다른 돌고래 재질은 변경하지 않는다.
+    const hitFlash = orb(body, glowMaterial(0xe8ffff, .78), 0, 0, 0, .82, .37, .37);
+    hitFlash.visible = false;
     orb(body,bodyMat,0,0,0,.78,.34,.34);
     orb(body,bodyMat,.67,-.06,0,.42,.17,.21);
     orb(body,bellyMat,.2,-.20,0,.56,.12,.26);
@@ -79,8 +85,8 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
     hp.style.cssText='position:absolute;z-index:35;transform:translate(-50%,-100%);pointer-events:none;color:#f3fbff;background:rgba(7,24,40,.86);border:1px solid #59cce9;border-radius:6px;padding:3px 6px;font:700 11px Arial,sans-serif;white-space:nowrap;display:none;box-shadow:0 0 8px rgba(20,180,220,.18)';
     sceneEl.appendChild(hp);
     scene.add(root);
-    const obj={id,index,accent,root,body,tail,aura,mouth,charge,chargeRing,hp,
-      x:0,z:0,value:500,initialized:false,warning:null,hitUntil:0};
+    const obj={id,index,accent,root,body,tail,aura,mouth,charge,chargeRing,hp,hitFlash,
+      x:0,z:0,value:500,initialized:false,warning:null,hitUntil:0,hitStarted:0,hitSide:1};
     units.set(id,obj);
     return obj;
   }
@@ -182,6 +188,83 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
     scene.add(root);
     bursts.push({root,parts,light,born:performance.now(),duration:500});
   }
+  // 돌고래 피격 전용: 피격점에서 파편과 충격파가 퍼진다.
+  function spawnHitImpact(u, damage, killed) {
+    const position = u.root.position.clone();
+    position.y += .08;
+    const root = new THREE.Group();
+    root.position.copy(position);
+    const ring1 = ring(killed ? 0xffffff : u.accent, .24, .95);
+    const ring2 = ring(0xe9ffff, .14, .85);
+    ring1.rotation.y = Math.PI / 6;
+    ring2.rotation.x = Math.PI / 2.5;
+    root.add(ring1, ring2);
+    const flash = orb(root, glowMaterial(0xffffff, .95), 0, 0, 0, .2, .2, .2);
+    const sparks = [];
+    const count = killed ? 16 : damage >= 100 ? 13 : 7;
+    for (let i=0; i<count; i++) {
+      const angle = i * Math.PI * 2 / count + Math.random() * .3;
+      const vx = Math.cos(angle), vz = Math.sin(angle);
+      const particle = orb(root, glowMaterial(i%3 ? u.accent : 0xffffff, .95),
+        0, 0, 0, .055, .055, .055);
+      sparks.push({mesh:particle, vx:vx*(killed?4.8:3.2),
+        vy:.55+Math.random()*1.9, vz:vz*(killed?4.8:3.2)});
+    }
+    scene.add(root);
+    hitImpacts.push({root,ring1,ring2,flash,sparks,born:performance.now(),
+      duration:killed?570:360});
+    while(hitImpacts.length>28)clearHitImpact(hitImpacts.shift());
+  }
+  function clearHitImpact(impact) {
+    scene.remove(impact.root);
+    impact.root.traverse(o=>{if(o.material)o.material.dispose();});
+  }
+  function showDamageNumber(u, damage, killed) {
+    const label=document.createElement('div');
+    label.textContent=killed ? `-${damage}  KO!` : `-${damage}`;
+    label.style.cssText=`position:absolute;z-index:50;pointer-events:none;white-space:nowrap;`+
+      `font:900 ${damage>=100?21:16}px Arial,sans-serif;color:${damage>=100?'#ffed94':'#e5ffff'};`+
+      `text-shadow:0 1px 3px #05263b,0 0 11px ${damage>=100?'#ffb544':'#4bdfff'};`+
+      `transform:translate(-50%,-100%);will-change:transform,opacity`;
+    sceneEl.appendChild(label);
+    damageNumbers.push({label,position:u.root.position.clone(),born:performance.now(),
+      duration:850,offset:(Math.random()-.5)*.5});
+    while(damageNumbers.length>24)damageNumbers.shift().label.remove();
+  }
+  function playHitSound(damage) {
+    // 기존 효과음 OFF 설정을 존중하고, 아직 오디오 재생 권한이 없으면 생략한다.
+    try {
+      if(localStorage.getItem('jmc-sfx-enabled')==='0')return;
+      const Audio=window.AudioContext||window.webkitAudioContext;
+      if(!Audio)return;
+      if(!audioContext)audioContext=new Audio();
+      if(audioContext.state!=='running')return;
+      const start=audioContext.currentTime;
+      const osc=audioContext.createOscillator();
+      const gain=audioContext.createGain();
+      osc.type='triangle';
+      osc.frequency.setValueAtTime(damage>=100?175:250,start);
+      osc.frequency.exponentialRampToValueAtTime(70,start+.085);
+      gain.gain.setValueAtTime(.0001,start);
+      gain.gain.exponentialRampToValueAtTime(damage>=100?.065:.027,start+.008);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+.11);
+      osc.connect(gain);gain.connect(audioContext.destination);
+      osc.start(start);osc.stop(start+.115);
+      osc.onended=()=>{osc.disconnect();gain.disconnect();};
+    }catch{}
+  }
+  // 사용자 조작 이후에만 AudioContext 재개를 시도한다.
+  function resumeHitAudio(){
+    try {
+      if(localStorage.getItem('jmc-sfx-enabled')==='0')return;
+      const Audio=window.AudioContext||window.webkitAudioContext;
+      if(!Audio)return;
+      if(!audioContext)audioContext=new Audio();
+      if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
+    } catch {}
+  }
+  window.addEventListener('pointerdown',resumeHitAudio,{passive:true});
+  window.addEventListener('keydown',resumeHitAudio);
   const notice=document.createElement('div');
   notice.style.cssText='position:absolute;z-index:65;left:50%;top:125px;transform:translateX(-50%);background:rgba(8,33,54,.93);border:1px solid #61d8ef;border-radius:8px;padding:8px 12px;color:#d8faff;font:bold 12px Arial,sans-serif;pointer-events:none;display:none';
   sceneEl.appendChild(notice);
@@ -197,10 +280,20 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
         if(m.shotId)removeShot(m.shotId);
         const u=units.get(m.id);
         if(u){
-          u.value=m.hp;
-          u.hp.textContent=`🐬 ${u.index+1}  HP ${m.hp} / 500`;
-          u.hitUntil=performance.now()+220;
-          if(m.hp<=0)explode(new THREE.Vector3(u.x,1.25,u.z),u.accent);
+          const newHp=Math.max(0,Number(m.hp)||0);
+          const damage=Math.max(0,u.value-newHp);
+          u.value=newHp;
+          u.hp.textContent=`🐬 ${u.index+1}  HP ${newHp} / 500`;
+          if(damage>0){
+            u.hitStarted=performance.now();
+            u.hitUntil=u.hitStarted+(damage>=100?340:230);
+            u.hitSide*=-1;
+            u.hitFlash.visible=true;
+            spawnHitImpact(u,damage,newHp===0);
+            showDamageNumber(u,damage,newHp===0);
+            playHitSound(damage);
+          }
+          if(newHp===0)explode(new THREE.Vector3(u.x,1.25,u.z),u.accent);
         }
         return true;
       }
@@ -215,8 +308,15 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
       u.root.position.z+=(u.z-u.root.position.z)*step;
       u.root.position.y=1.25+Math.sin(now*.0029+u.index*1.9)*.15;
       u.tail.rotation.y=Math.sin(now*.009+u.index*2)*.28;
-      u.body.rotation.z=Math.sin(now*.0023+u.index*2)*.055;
-      u.body.scale.setScalar(now<u.hitUntil?1.09:1);
+      const hitActive=now<u.hitUntil;
+      const hitProgress=hitActive ? (now-u.hitStarted)/(u.hitUntil-u.hitStarted) : 1;
+      const shake=hitActive ? Math.sin(hitProgress*Math.PI*5)*(1-hitProgress) : 0;
+      u.body.rotation.z=Math.sin(now*.0023+u.index*2)*.055+shake*.24*u.hitSide;
+      u.body.rotation.y=shake*.32;
+      u.body.position.x=shake*.16;
+      u.body.scale.setScalar(hitActive ? 1+.17*(1-hitProgress) : 1);
+      u.hitFlash.visible=hitActive;
+      if(hitActive)u.hitFlash.material.opacity=.72*(1-hitProgress);
       u.aura.material.opacity=.20+Math.sin(now*.003+u.index*2)*.09;
       if(u.warning){
         const w=u.warning;
@@ -282,6 +382,42 @@ export function createDolphinClient({THREE, scene, sceneEl, removeShot}) {
       });
       b.light.scale.setScalar(1+t*3);
       b.light.material.opacity=.65*(1-t);
+    }
+    for(let i=hitImpacts.length-1;i>=0;i--){
+      const hit=hitImpacts[i];
+      const t=(now-hit.born)/hit.duration;
+      if(t>=1){clearHitImpact(hit);hitImpacts.splice(i,1);continue;}
+      hit.ring1.scale.setScalar(.22+t*1.55);
+      hit.ring2.scale.setScalar(.14+t*1.05);
+      hit.ring1.material.opacity=.9*(1-t);
+      hit.ring2.material.opacity=.8*(1-t);
+      hit.flash.scale.setScalar(1+t*2.4);
+      hit.flash.material.opacity=.9*Math.pow(1-t,2);
+      for(const spark of hit.sparks){
+        spark.mesh.position.set(spark.vx*t*.38,
+          spark.vy*t*.38-1.8*t*t*.18,spark.vz*t*.38);
+        spark.mesh.material.opacity=Math.pow(1-t,1.4);
+      }
+    }
+    if(camera&&renderer&&damageNumbers.length){
+      const rect=renderer.domElement.getBoundingClientRect();
+      const sceneRect=sceneEl.getBoundingClientRect();
+      for(let i=damageNumbers.length-1;i>=0;i--){
+        const item=damageNumbers[i];
+        const t=(now-item.born)/item.duration;
+        if(t>=1){item.label.remove();damageNumbers.splice(i,1);continue;}
+        projected.copy(item.position);
+        projected.x+=item.offset*t;
+        projected.y+=.85+t*1.25;
+        projected.project(camera);
+        const visible=projected.z>=-1&&projected.z<=1;
+        item.label.style.display=visible?'block':'none';
+        if(!visible)continue;
+        item.label.style.left=`${(projected.x+1)*.5*rect.width+rect.left-sceneRect.left}px`;
+        item.label.style.top=`${(1-projected.y)*.5*rect.height+rect.top-sceneRect.top}px`;
+        item.label.style.opacity=String(Math.min(1,(1-t)*2.4));
+        item.label.style.transform=`translate(-50%,-100%) scale(${1+.2*(1-t)})`;
+      }
     }
     if(now>=noticeUntil)notice.style.display='none';
   }
