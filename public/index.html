@@ -50,12 +50,6 @@
       #mobile-controls {
         display: block !important;
       }
-
-      #econ-panel,
-      .econ-panel,
-      #calendar-scene-button {
-        display: none !important;
-      }
     }
   </style>
 
@@ -1307,15 +1301,6 @@ html body.jmc-compact-header #jmc-header-help {
 
       </div>
 
-      <button
-        id="calendar-scene-button"
-        type="button"
-        aria-label="미국 중요 경제지표 캘린더 보기"
-      >
-        🇺🇸 미국 경제지표 ★★★
-        <span>캘린더 열기</span>
-      </button>
-
       <div class="scene-bottom">
         <span id="my-profile">캐릭터 설정 대기</span>
         <span id="connection">서버 연결 중</span>
@@ -1326,7 +1311,7 @@ html body.jmc-compact-header #jmc-header-help {
     <!-- 커뮤니티 및 시장 정보 -->
     <aside>
 
-      <!-- 경제 캘린더 위: MarketTrace BTC 청산 히트맵 이미지 -->
+      <!-- MarketTrace BTC 청산 히트맵 이미지 -->
       <section class="panel" id="markettrace-liquidation-panel">
         <div class="panel-head">
           <h2>BTC LIQUIDATION HEATMAP</h2>
@@ -1356,33 +1341,6 @@ html body.jmc-compact-header #jmc-header-help {
             <a href="https://markettrace.ai/perpetuals/liquidation-heatmap" target="_blank" rel="noopener noreferrer">MarketTrace에서 직접 확인하기</a>
           </div>
         </div>
-      </section>
-
-      <!-- 경제 캘린더: PC에만 표시 -->
-      <section
-        class="panel econ-panel"
-        id="econ-panel"
-      >
-
-        <div class="panel-head">
-          <h2>🇺🇸 US ECONOMIC CALENDAR</h2>
-          <span>HIGH IMPACT ★★★</span>
-        </div>
-
-        <p class="econ-desc">
-          인베스팅닷컴 공식 경제 캘린더 · 미국 지표 · 중요도 높음
-        </p>
-
-        <div class="econ-frame">
-          <iframe
-            id="investing-calendar"
-            title="인베스팅닷컴 미국 경제 캘린더"
-            loading="lazy"
-            referrerpolicy="strict-origin-when-cross-origin"
-            scrolling="yes"
-          ></iframe>
-        </div>
-
       </section>
 
       <!-- 실시간 채팅 -->
@@ -1598,9 +1556,6 @@ html body.jmc-compact-header #jmc-header-help {
     </div>
 
   </div>
-
-  <!-- 경제 캘린더 설정 -->
-  <script src="/investing-widget.js"></script>
 
   <!-- 기존 메타버스 기능 -->
 <script
