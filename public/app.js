@@ -5521,42 +5521,6 @@ setInterval(updatePrices,15000);
 setInterval(updateCandles,60000);
 connect();
 
-const econFrame=$('investing-calendar');
-
-if(econFrame){
-  const custom=
-    window.INVESTING_WIDGET_URL||
-    window.JMC_INVESTING_WIDGET_URL;
-
-  const fallback=
-    'https://sslecal2.investing.com?columns=exc_flags,exc_currency,exc_importance,exc_actual,exc_forecast,exc_previous&importance=3&features=datepicker&countries=5&calType=week&timeZone=88&lang=18';
-
-  econFrame.src=
-    typeof custom==='string'&&
-    /^https:\/\/(?:sslecal2\.investing\.com|sslecal2\.forexprostools\.com)(?:\/|\?)/i.test(custom)
-      ?custom
-      :fallback;
-}
-
-$('calendar-scene-button')?.addEventListener(
-  'click',
-  ()=>{
-    const panel=$('econ-panel');
-
-    panel?.scrollIntoView({
-      behavior:'smooth',
-      block:'center'
-    });
-
-    panel?.classList.add('econ-focus');
-
-    setTimeout(
-      ()=>panel?.classList.remove('econ-focus'),
-      1800
-    );
-  }
-);
-
 // ========================================
 // A키 연속 마법 공격 + 멀티플레이 동기화
 // ========================================
