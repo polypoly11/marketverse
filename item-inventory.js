@@ -77,6 +77,43 @@ export async function createItemInventory(pool, send) {
   // 인벤토리 보유 수량 조회
   // ========================================
 
+  // 관리자 전용: 접속자별 고래의 결정 보유 수량을 한 번에 조회
+  // 일반 결정과 관리자 테스트 지급 결정을 모두 포함한다.
+  async function countsForOnline(ownerHashes) {
+    if (!pool) return null;
+
+    const hashes = [...new Set(
+      ownerHashes.filter(hash =>
+        typeof hash === 'string' && /^[a-f0-9]{64}$/i.test(hash)
+      )
+    )];
+
+    if (hashes.length === 0) return {};
+
+    const result = await pool.query(`
+      SELECT owner_hash, SUM(quantity)::INT AS count
+      FROM (
+        SELECT owner_hash, COUNT(*)::INT AS quantity
+        FROM jmc_item_drops
+        WHERE owner_hash = ANY($1::TEXT[])
+          AND craft_id IS NULL
+        GROUP BY owner_hash
+
+        UNION ALL
+
+        SELECT owner_hash, quantity
+        FROM jmc_item_bonus_scales
+        WHERE owner_hash = ANY($1::TEXT[])
+      ) inventory
+      GROUP BY owner_hash
+    `, [hashes]);
+
+    return Object.fromEntries(result.rows.map(row => [
+      row.owner_hash,
+      Math.max(0, Number(row.count) || 0)
+    ]));
+  }
+
   async function sendSnapshot(ws, player) {
 
     if (!pool || !player.inventoryHash) {
@@ -758,6 +795,7 @@ export async function createItemInventory(pool, send) {
     enabled: Boolean(pool),
 
     sendSnapshot,
+    countsForOnline,
 
     // 고래의 결정
     grant,
